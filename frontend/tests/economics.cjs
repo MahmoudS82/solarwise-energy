@@ -1,0 +1,141 @@
+// Real Python energy/finance and previously fetched REAL Frankfurter cache.
+// Failure/stale/no-cache and rounding intercepts are explicitly labelled test fixtures.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const path=require('node:path');
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
+  const results=[],folder=path.join(__dirname,'../test-results');fs.mkdirSync(folder,{recursive:true});
+  try{
+    const context=await browser.newContext({viewport:{width:1512,height:1080}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const url=process.env.OVERVIEW_URL||'http://127.0.0.1:4173';
+    await page.goto(url+'/#economics');
+    await page.getByRole('heading',{name:'Economics',exact:true}).waitFor();
+    await page.getByText('Compatible operating comparison',{exact:true}).waitFor();
+    const protectedBefore=await page.request.get(url+'/api/economics?scenario=S1&baseline=S0').then(r=>r.json());
+    assert.equal(protectedBefore.scenario.money_thb.building_bill,9480521.285667624);
+    const format=(v,rate,currency)=>currency+' '+new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v*rate);
+    const invariant=await page.locator('[data-invariant]').allTextContents();
+    await page.route('**/api/fx/display?*',async route=>{await new Promise(r=>setTimeout(r,500));await route.continue();});
+    const fxResponse=page.waitForResponse(r=>r.url().includes('/api/fx/display?currency=EGP'));
+    await page.getByLabel('Display currency',{exact:true}).selectOption('EGP');
+    await page.getByText('Loading currency snapshot… figures retain their labelled prior currency.',{exact:true}).waitFor();
+    const fx=await (await fxResponse).json();assert.equal(fx.currency,'EGP',fx.message);assert(fx.snapshot.id);
+    assert.equal(fx.snapshot.base_currency,'USD');assert(fx.snapshot.provider.startsWith('Frankfurter v2'));
+    assert.match(fx.snapshot.response_sha256,/^[a-f0-9]{64}$/);
+    assert(Math.abs(fx.thb_rate-fx.snapshot.rates.EGP/fx.snapshot.rates.THB)<1e-12);
+    await page.locator('.economics-workspace').getByText(format(protectedBefore.scenario.money_thb.building_bill,fx.thb_rate,'EGP'),{exact:true}).first().waitFor();
+    assert.deepEqual(await page.locator('[data-invariant]').allTextContents(),invariant);
+    let monetary=await page.locator('.economics-workspace [data-money]').allTextContents();
+    assert(monetary.every(v=>v.startsWith('EGP ')||v.startsWith('Unavailable')||v.startsWith('Not applicable')),JSON.stringify(monetary));
+    assert.equal(await page.locator('svg[aria-label="Cash flows in EGP"]').count(),2);
+    assert.match(fx.snapshot.rate_date,/^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(await page.locator('.fx-provenance').count(),0);
+    assert.equal(await page.getByText('FX snapshot provenance',{exact:true}).count(),0);
+    results.push('Real cached FX, loading, all result money and cash-flow axes in EGP; IRR/payback unchanged');
+    await page.unroute('**/api/fx/display?*');
+    const usdPromise=page.waitForResponse(r=>r.url().includes('/api/fx/display?currency=USD'));
+    await page.getByLabel('Display currency',{exact:true}).selectOption('USD');
+    const usd=await (await usdPromise).json();assert.equal(usd.snapshot.id,fx.snapshot.id);
+    await page.locator('.economics-workspace').getByText(format(protectedBefore.scenario.money_thb.building_bill,usd.thb_rate,'USD'),{exact:true}).first().waitFor();
+    assert((await page.locator('.economics-workspace [data-money]').allTextContents()).every(v=>v.startsWith('USD ')||v.startsWith('Unavailable')||v.startsWith('Not applicable')));
+    assert.equal(await page.locator('svg[aria-label="Cash flows in USD"]').count(),2);
+    await page.getByLabel('Display currency',{exact:true}).selectOption('THB');
+    await page.locator('.economics-workspace').getByText(format(protectedBefore.scenario.money_thb.building_bill,1,'THB'),{exact:true}).first().waitFor();
+    const protectedAfter=await page.request.get(url+'/api/economics?scenario=S1&baseline=S0').then(r=>r.json());
+    assert.deepEqual(protectedAfter,protectedBefore);
+    results.push('One snapshot for EGP/USD; return to THB exactly preserves protected originals');
+    await page.getByLabel('Economics scenario',{exact:true}).selectOption('S2');
+    await page.getByText(/Different unsettled annual battery energy changes/).waitFor();
+    results.push('Protected unmatched battery energy comparison explicitly flagged');
+    // Set up local QA scenarios via the real persistence/calculation API.
+    const create=async(name,base)=>page.request.post(url+'/api/scenarios',{data:{name,base_scenario:base}}).then(r=>r.json());
+    const calculate=async item=>{const r=await page.request.post(url+`/api/scenarios/${item.id}/calculate`,{data:{expected_revision:item.revision}});assert(r.ok(),await r.text());return r.json();};
+    const reference=await calculate(await create('Economics browser QA corrected reference '+Date.now(),'S0'));
+    const custom=await calculate(await create('Economics browser QA corrected selected '+Date.now(),'S2'));
+    await page.getByRole('button',{name:'Refresh economics',exact:true}).click();
+    await page.getByLabel('Economics baseline',{exact:true}).selectOption(reference.id);
+    await page.getByLabel('Economics scenario',{exact:true}).selectOption(custom.id);
+    await page.getByText('Compatible operating comparison',{exact:true}).waitFor();
+    assert((await page.locator('.economics-workspace').innerText()).includes('cyclic annual steady state'));
+    const customBefore=await page.request.get(url+`/api/scenarios/${custom.id}`).then(r=>r.json());
+    await page.getByLabel('Display currency',{exact:true}).selectOption('EGP');
+    await page.locator('.economics-workspace').getByText(format(custom.last_result.summary.annual.bill_thb,fx.thb_rate,'EGP'),{exact:true}).first().waitFor();
+    assert.deepEqual(await page.request.get(url+`/api/scenarios/${custom.id}`).then(r=>r.json()),customBefore);
+    results.push('Calculated custom scenarios, revisions/cyclic basis, shared FX and persistent input/result immutability');
+    await page.screenshot({path:path.join(folder,'economics-desktop.png'),fullPage:true});
+    await page.locator('.economics-card').last().screenshot({path:path.join(folder,'economics-card.png')});
+    await page.setViewportSize({width:390,height:844});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.screenshot({path:path.join(folder,'economics-mobile.png'),fullPage:true});
+    await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(folder,'economics-mobile-viewport.png')});
+    results.push('Desktop/mobile economics inspection; no horizontal page overflow at 390px');
+    // Shared selector also formats Overview and custom result summaries.
+    await page.getByRole('link',{name:'Overview',exact:true}).click();
+    await page.getByText('Calculation service connected',{exact:true}).waitFor();
+    const overviewMoney=await page.locator('.ledger dd').allTextContents();
+    assert(overviewMoney.every(v=>v.includes('EGP ')||v==='Not configured'));
+    await page.getByRole('link',{name:'Scenarios & EMS',exact:true}).click();
+    await page.getByRole('button').filter({hasText:custom.name}).click();
+    assert((await page.locator('.finance-totals').innerText()).includes('EGP '));
+    results.push('Shared currency survives navigation; Overview and scenario monetary results use selected currency');
+    await page.getByRole('link',{name:'Economics',exact:true}).click();
+    await page.getByText('Compatible operating comparison',{exact:true}).waitFor();
+    await page.getByLabel('Economics scenario',{exact:true}).selectOption(custom.id);
+    await page.getByText(/Different economics mode assumptions/).waitFor();
+    // Make a saved revision stale without recalculating: Economics must not label old values current.
+    const cfg=structuredClone(customBefore.config);cfg.inputs.tariff.demand_thb_kw+=1;
+    const edit=await page.request.put(url+`/api/scenarios/${custom.id}`,{data:{name:custom.name,expected_revision:1,config:cfg}});assert(edit.ok());
+    await page.getByRole('button',{name:'Refresh economics',exact:true}).click();
+    await page.getByText('Saved results are stale; reopen and recalculate in Scenarios & EMS',{exact:true}).waitFor();
+    const empty=await create('Economics browser QA empty '+Date.now(),'S1');
+    await page.getByRole('button',{name:'Refresh economics',exact:true}).click();
+    await page.getByLabel('Economics scenario',{exact:true}).selectOption(empty.id);
+    await page.getByText('No calculated result. Recalculate in Scenarios & EMS',{exact:true}).waitFor();
+    results.push('Incompatible economics modes, stale revision and uncalculated scenario states are explicit');
+    // Explicit QA geometry, with REAL modeled PVGIS production and unknown money.
+    let missing=await create('Economics browser QA missing plant money '+Date.now(),'S1');
+    const sources=await page.request.get(url+'/api/scenarios/production/sources').then(r=>r.json());
+    const pv=sources.find(s=>s.metadata.kind==='pvgis_modeled_historical'&&s.metadata.design.latitude===13.74&&s.metadata.design.capacity_kwp===100);
+    assert(pv,'Run tools.solar_live_check for the actual cached production source');
+    Object.assign(missing.config.ground,pv.metadata.design,{enabled:true,connection_mode:'separate_export_meter',production_id:pv.id,inverter_kw:80,export_limit_kw:40,module_count:200,module_rating_kw:.5,land_area_m2:2000,usable_fraction:.8,module_length_m:2,module_width_m:1,modules_per_row:20,row_pitch_m:4,setback_m:2,access_area_m2:100});
+    const saved=await page.request.put(url+`/api/scenarios/${missing.id}`,{data:{name:missing.name,expected_revision:1,config:missing.config}});missing=await saved.json();assert(missing.id);
+    await calculate(missing);
+    await page.getByRole('button',{name:'Refresh economics',exact:true}).click();
+    await page.getByLabel('Economics scenario',{exact:true}).selectOption(missing.id);
+    await page.getByText('Cash flows unavailable: missing financial inputs.',{exact:true}).waitFor();
+    assert((await page.locator('.economics-card').last().innerText()).includes('Unavailable / missing'));
+    await page.locator('.economics-card').last().screenshot({path:path.join(folder,'economics-missing-inputs.png')});
+    results.push('Real calculated separate-meter plant with unknown money retains building bill and explicit unavailable plant/lifecycle outputs');
+    // Explicit stale-provider UI fixture, retaining the real cached quote values.
+    await page.route('**/api/fx/display?*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...fx,status:'stale',snapshot:{...fx.snapshot,status:'stale',error:'TEST MOCK: provider unavailable'},message:'TEST MOCK: using cached rates'})}));
+    await page.getByRole('button',{name:'Refresh rates',exact:true}).click();
+    await page.getByText(/Stale FX snapshot/).waitFor();
+    assert((await page.locator('.currency-bar').innerText()).includes('Using cached conversion rates'));
+    await page.unroute('**/api/fx/display?*');
+    // Backend unavailable while browser has usable cached snapshot: retain it stale.
+    await page.route('**/api/fx/display?*',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:{message:'TEST MOCK: backend unavailable'}})}));
+    await page.getByRole('button',{name:'Refresh rates',exact:true}).click();
+    await page.getByText(/Stale FX snapshot/).waitFor();
+    await page.unroute('**/api/fx/display?*');
+    results.push('Explicit provider-stale and unavailable-backend UI mocks retain cached FX with stale labels');
+    // No browser/server cache case is a separate context and labelled mock.
+    const clean=await browser.newContext({viewport:{width:390,height:844}});const p=await clean.newPage();
+    await p.route('**/api/fx/display?*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({currency:'THB',requested_currency:'EGP',thb_rate:1,status:'unavailable',snapshot:{id:null},message:'TEST MOCK: no valid FX cache; display retained in THB'})}));
+    await p.goto(url+'/#economics');await p.getByText('Compatible operating comparison',{exact:true}).waitFor();
+    await p.getByLabel('Display currency',{exact:true}).selectOption('EGP');
+    await p.getByText(/Currency conversion unavailable. Showing THB/).waitFor();
+    assert((await p.locator('.economics-workspace [data-money]').allTextContents()).every(v=>v.startsWith('THB ')||v.startsWith('Unavailable')||v.startsWith('Not applicable')));
+    // Explicitly synthetic money values test final UI half-cent rounding only.
+    const rounding=structuredClone(protectedBefore);rounding.scenario.money_thb.capex=1.005;rounding.scenario.money_thb.npv=-2.675;rounding.scenario.source_status='TEST MOCK: monetary rounding fixture, not project results';
+    await p.route('**/api/economics?*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(rounding)}));
+    await p.getByRole('button',{name:'Refresh economics',exact:true}).click();
+    await p.getByText('THB 1.01',{exact:true}).waitFor();await p.getByText('THB -2.68',{exact:true}).waitFor();
+    await clean.close();
+    await context.setOffline(true);await page.getByText(/Offline — previous results/).waitFor();await context.setOffline(false);
+    results.push('No-cache conversion retains THB; explicit synthetic half-cent rounding cases; offline/reconnect state exercised');
+    assert.deepEqual(errors,[]);
+    fs.writeFileSync(path.join(folder,'economics-checks.json'),JSON.stringify({passed:true,checks:results,fx_basis:'real cached Frankfurter response; error-state and synthetic money-rounding fixtures explicitly identified'},null,2));
+    console.log('Economics browser PASS: '+results.join('; '));
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,93 @@
+// Real local API for baseline checks; deliberate mocks only for failure states.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+(async () => {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
+  const results = [];
+  const context = await browser.newContext({ viewport: { width: 1512, height: 1150 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  fs.mkdirSync(path.join(__dirname, '../test-results'), { recursive: true });
+  const url = process.env.OVERVIEW_URL || 'http://127.0.0.1:5173';
+  const ready = async () => {
+    await page.getByText('Calculation service connected', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Annual scenario comparison' }).waitFor();
+  };
+  const select = async id => {
+    const response = page.waitForResponse(r => r.url().includes(`/api/overview?scenario=${id}`) && r.status() === 200);
+    await page.getByLabel('Baseline scenario', { exact: true }).selectOption(id);
+    await response;
+    await ready();
+  };
+  try {
+    await page.route('**/api/overview?*', async route => {
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await route.continue();
+    });
+    await page.goto(url);
+    await page.getByRole('status').waitFor();
+    results.push('Loading state visible while real API request is pending');
+    await ready();
+    assert(await page.getByText('THB 9,917,063.47', { exact: true }).count() >= 1);
+    assert(await page.locator('.empty-battery').isVisible());
+    assert.equal(await page.getByLabel('Simulation day', { exact: true }).inputValue(), '2019-04-29');
+    results.push('Actual S0 bill and no-battery state rendered from FastAPI');
+    await select('S2');
+    await page.locator('.soc-label').waitFor();
+    assert(await page.getByText('THB 9,409,067.95', { exact: true }).count() >= 1);
+    await page.getByLabel('Inspect hour', { exact: true }).fill('8');
+    assert((await page.locator('.hour-control strong').innerText()).includes('08:00'));
+    results.push('S2 selection and selected-hour interaction update real results');
+    assert.equal(await page.locator('.source-panel').count(), 0);
+    assert.equal(await page.getByText('Source, data quality & baseline assumptions', { exact: false }).count(), 0);
+    const original=await page.request.get(url+'/api/overview?scenario=S2&date=2019-04-29').then(r=>r.json());
+    assert.equal(original.hours.length,24);assert(original.hours.every(h=>h.floor_sources.length===7));
+    assert.equal(original.source.sha256,'8e5a4ad64c8d053145248c2b25d6d4cb26c6b60de18f523eecba38b80548802a');
+    await page.getByLabel('Inspect hour', { exact: true }).fill('14');
+    await page.screenshot({ path: path.join(__dirname, '../test-results/overview-desktop.png'), fullPage: true });
+    results.push('Requested source panel removed; all 24 hourly floor flags and original SHA remain in the Python API');
+    await page.setViewportSize({ width: 390, height: 844 });
+    for(const name of ['Overview','Solar explorer','Economics','Load analysis','Battery EMS','Live loads','Scenarios & EMS'])assert.equal(await page.getByRole('navigation').getByRole('link',{name,exact:true}).count(),1);
+    await page.screenshot({ path: path.join(__dirname, '../test-results/overview-mobile.png'), fullPage: true });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    results.push('390px mobile layout has no horizontal page overflow');
+    await page.setViewportSize({ width: 1512, height: 1150 });
+    await page.unroute('**/api/overview?*');
+    await page.getByLabel('Simulation day', { exact: true }).fill('2020-01-01');
+    await page.getByText('No data for this selection', { exact: true }).waitFor();
+    assert.equal(await page.locator('.stats').count(), 0);
+    results.push('Out-of-period date shows real API empty state without old totals');
+    await page.getByLabel('Simulation day', { exact: true }).fill('2019-04-29');
+    await ready();
+    await page.route('**/api/overview?*', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: { code: 'source_changed', message: 'Test: source changed since calculation.' } }) }));
+    await page.getByRole('button', { name: 'Refresh view', exact: true }).click();
+    await page.getByText('Source changed — results are stale', { exact: true }).waitFor();
+    assert((await page.getByRole('alert').innerText()).includes('Previous results shown'));
+    results.push('Mock source-change response marks retained results stale');
+    await page.unroute('**/api/overview?*');
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await ready();
+    await context.setOffline(true);
+    await page.getByText('Offline', { exact: true }).waitFor();
+    assert((await page.getByRole('alert').innerText()).includes('Previous results shown'));
+    await context.setOffline(false);
+    await ready();
+    results.push('Offline state preserves labelled prior results and reconnect recovers');
+    await page.route('**/api/overview?*', route => route.abort('failed'));
+    await page.reload();
+    await page.getByText('Unable to load results', { exact: true }).waitFor();
+    assert.equal(await page.locator('.stats').count(), 0);
+    await page.unroute('**/api/overview?*');
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await ready();
+    results.push('Mock request failure has a retry path; real API recovery succeeds');
+    assert.deepEqual(errors, [], 'No uncaught frontend runtime errors');
+    results.push('No uncaught frontend runtime errors');
+    fs.writeFileSync(path.join(__dirname, '../test-results/browser-checks.json'), JSON.stringify({ passed: true, checks: results }, null, 2));
+    console.log(JSON.stringify({ passed: true, checks: results }, null, 2));
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
