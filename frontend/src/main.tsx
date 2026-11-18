@@ -8,6 +8,7 @@ import EconomicsView from './EconomicsView';
 import LoadAnalysis from './LoadAnalysis';
 import EMSComparison from './EMSComparison';
 import LiveLoads from './LiveLoads';
+import RuntimeNotice from './RuntimeNotice';
 import {CurrencyProvider,CurrencyToolbar,useCurrency} from './Currency';
 import {DEMO_MODE, dataFetch as fetch, demoManifest} from './dataSource';
 
@@ -116,6 +117,7 @@ function App() {
   const h = data?.hours[hour];
   return <div className="app-shell">
     <CurrencyToolbar/>
+    <div className="runtime-notice"><RuntimeNotice/></div>
     <aside className="sidebar">
       <a className="brand" href="#overview" aria-label="Chamchuri Energy overview"><span><Icon name="leaf" size={35} /></span><strong>CHAMCHURI<br />ENERGY</strong></a>
       <p className="brand-caption">Energy Management Platform</p>

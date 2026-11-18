@@ -31,3 +31,6 @@
 .ground-controls .notice>label:not(.check-label){display:block;min-width:0}.ground-controls .notice select{width:100%;min-width:0;max-width:100%}
 .demo-banner{display:flex;flex-wrap:wrap;gap:8px 20px}.demo-banner strong{color:#007e75}.demo-plant-ledger{margin:20px 0}.demo-plant-ledger p{font-size:12px;line-height:1.7;margin:12px 0}.demo-plant-ledger pre{font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}.demo-plant-ledger .ledger{font-size:12px}.demo-plant-ledger .ledger>div{gap:12px}.demo-plant-ledger dd{text-align:right;overflow-wrap:anywhere}
 .demo-comparison-basis{display:block;white-space:normal;color:#69818e;margin-top:5px}.notice summary{cursor:pointer}
+.runtime-notice { margin: 0 28px 0 246px; }
+.runtime-notice:empty { display: none; }
+@media (max-width: 900px) { .runtime-notice { margin: 0 16px 0 84px; } }

@@ -32,11 +32,17 @@ export default function LiveLoads(){
   if(!online){setStream('offline');return;}
   let disposed=false;const controller=new AbortController();setStream('loading');setError('');
   const accept=(body:Snapshot)=>{if(!disposed){setData(body);setArrived(Date.now());setStream('connected');setError('');}};
-  fetch('/api/live/demo/state',{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error('Demo state unavailable');return r.json();}).then(accept).catch(e=>{if(!disposed){setStream('error');setError(e.message);}});
-  const source=new EventSource('/api/live/demo/events');
-  source.addEventListener('telemetry',event=>{try{accept(JSON.parse((event as MessageEvent).data));}catch{setError('Invalid telemetry stream response');setStream('error');}});
-  source.onerror=()=>{if(!disposed){setStream('reconnecting');setError('Telemetry stream disconnected. Reconnecting; demo is never started automatically.');}};
-  return()=>{disposed=true;controller.abort();source.close();};
+  let source:EventSource|undefined;
+  fetch('/api/live/demo/state',{signal:controller.signal}).then(async r=>{
+   const body=await r.json();if(!r.ok)throw Error(body.detail?.message||'Demo state unavailable');return body;
+  }).then(body=>{
+   if(disposed)return;
+   accept(body);
+   source=new EventSource('/api/live/demo/events');
+   source.addEventListener('telemetry',event=>{try{accept(JSON.parse((event as MessageEvent).data));}catch{setError('Invalid telemetry stream response');setStream('error');}});
+   source.onerror=()=>{if(!disposed){setStream('reconnecting');setError('Telemetry stream disconnected. Reconnecting; demo is never started automatically.');}};
+  }).catch(e=>{if(!disposed){setStream('error');setError(e.message);}});
+  return()=>{disposed=true;controller.abort();source?.close();};
  },[retry,online]);
  const action=async(name:'start'|'stop')=>{setBusy(true);setError('');try{const response=await fetch(`/api/live/demo/${name}`,{method:'POST'});const body=await response.json();if(!response.ok)throw Error(typeof body.detail==='string'?body.detail:'Demo action failed');setData(body);setArrived(Date.now());}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  // Browser time only advances server-reported age; no browser energy calculation.

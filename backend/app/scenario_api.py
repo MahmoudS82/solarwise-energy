@@ -99,7 +99,9 @@ def make_router(ready, store: ScenarioStore):
         return call(store.calculate, ident, payload.expected_revision)
 
     @router.get("/{ident}/results")
-    def results(ident: str, date: date | None = None):
+    def results(ident: str, request: Request, date: date | None = None):
+        if request.app.state.runtime.serverless and date is None:
+            raise HTTPException(422, {"code": "profile_date_required", "message": "On Vercel, request one day's hourly results with ?date=YYYY-MM-DD to stay within function response limits. Monthly and annual summaries remain included. Full-year results remain stored; no intervals are discarded."})
         return call(lambda i, s: store.result(i, s, date), ident)
 
     @router.get("/production/sources")

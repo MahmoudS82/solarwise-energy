@@ -8,6 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "build:demo": "node scripts/build-demo.mjs",
+    "build:vercel": "node scripts/build-vercel.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:browser": "node tests/overview.cjs"
   },

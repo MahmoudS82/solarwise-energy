@@ -346,6 +346,26 @@ the preparation task. Local FastAPI/SQLite editing/simulation remains available.
   account/card conditions are separate from application code; no automatic
   external deployment or authentication is introduced.
 
+## Vercel Services deployment boundary (2026-11-18)
+
+The repository-root `vercel.json` defines separately built `frontend` (Vite) and
+`backend` (Python/FastAPI `app.main:app`) services on one domain. Ordered public
+rewrites preserve `/api` paths and methods; all remaining traffic is frontend.
+Browser APIs remain relative; there are no server-side inter-service calls and
+therefore no bindings. This targets interactive calculations, separately from
+the standalone precomputed Vercel demo. The backend bundle must contain the
+hash-verified original workbook and versioned S4 inputs, never private databases.
+
+Hosted durability is a remaining requirement: SQLite in `/tmp` is neither shared
+nor persistent. Permit temporary per-instance operations only with explicit
+`CHAMCHURI_STORAGE_MODE=ephemeral` and a visible warning. Otherwise return clear
+unavailable responses for storage-dependent features. A remote persistence
+adapter must cover scenarios, versions, results, production, solar raw/runs,
+FX and EMS archives with their existing integrity and transaction guarantees.
+Local persistence/default execution and S0–S3 must remain intact. Live Loads
+producer/SSE is explicitly unavailable on Functions until a suitable shared
+telemetry architecture is implemented. No real hardware fallback is allowed.
+
 ## Deferred
 
 - Machine-learning forecasting.

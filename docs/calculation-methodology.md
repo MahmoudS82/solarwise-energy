@@ -33,6 +33,25 @@ scenario snapshots, PVGIS production and FX contracts remain unchanged.
 The static root exposes index/assets only, not source data or persistence files.
 See `single-server-deployment.md` and README for execution/verification.
 
+## Vercel Services runtime boundary
+
+The full interactive Vercel Services target is independent of this static export
+mode. It runs the same Python model from a hash-verified packaged workbook and
+uses relative same-origin `/api` routing without stripping the prefix. Deployment
+does not change load/PV/finance/battery assumptions or production quality flags.
+See `vercel-services-results.md` for the runtime/storage contract and checks.
+
+Vercel function scratch SQLite is explicitly **not durable or shared**. Its
+scenario/result/source and cache identities retain the existing validation, but
+cannot promise availability across instances/redeploys. Storage operations need
+explicit ephemeral opt-in until a remote persistence adapter is implemented;
+the UI must show the limitation. Baseline initialization is once per warm
+instance and also works when an ASGI adapter omits lifespan. No source hash or
+stale check is removed. Hosted custom hourly reads require an explicit day,
+while complete annual results remain stored and billing periods unchanged.
+Function-bound local demo producer/SSE is unavailable, never synthesized as a
+replacement for telemetry. Local execution and data persistence are unchanged.
+
 ## Precomputed publication boundary
 
 `python -m app.export_demo` runs the existing independent model, then compares

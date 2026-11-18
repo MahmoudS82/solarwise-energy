@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "installCommand": "npm ci --no-fund --no-audit",
+      "buildCommand": "npm run build:vercel",
+      "outputDirectory": "dist"
+    },
+    "backend": {
+      "root": "backend",
+      "framework": "fastapi",
+      "entrypoint": "app.main:app",
+      "buildCommand": "python tools/prepare_vercel.py",
+      "functions": {
+        "app/main.py": {
+          "maxDuration": 300,
+          "includeFiles": "{source-data/**,app/presets/**}",
+          "excludeFiles": "{tests/**,tools/**,__pycache__/**,**/*.sqlite3,**/*.sqlite3-*,.env,.env.*}"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    {"source": "/api", "destination": {"service": "backend"}},
+    {"source": "/api/(.*)", "destination": {"service": "backend"}},
+    {"source": "/(.*)", "destination": {"service": "frontend"}}
+  ]
+}

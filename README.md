@@ -18,7 +18,94 @@ Set-Location ..
 
 No activation, secrets or Excel installation is required. Python dependencies are pinned in `backend/requirements.txt`: openpyxl/NumPy for calculations, FastAPI/Uvicorn for local HTTP, Pydantic 2 for validation, httpx for PVGIS and API tests. No new Python dependency was needed for milestone 5. Frontend versions are pinned with `frontend/package-lock.json`; Leaflet 1.9.4 and its types provide the map. Existing development tools were updated to Vite 6.4.5 and Playwright 1.55.1 to resolve the concrete npm advisories encountered during installation (no browser download). Vite serves/builds React/TypeScript and proxies requests to Python; there is no separate Node calculation backend.
 
-## Vercel Hobby — read-only precomputed demo
+## Vercel Services — full interactive frontend + FastAPI
+
+The repository-root [`vercel.json`](vercel.json) now targets **the complete
+API-backed application**, independently of the older static demo below. Use
+the repository root (leave Vercel Root Directory empty / `.`), set the project
+Framework Preset to **Services**, and use Node.js **22.x**. Services is currently
+Beta. Do not select `frontend` as the project root for this deployment.
+
+The `frontend` service builds Vite with `npm run build:vercel`, which forces
+`VITE_DEMO_MODE=false` even if an old demo override exists. The `backend` service
+uses Python **3.12**, `backend/requirements.txt`, and **`app.main:app`** relative
+to its `backend` root. Vercel installs those existing pinned requirements; no
+Uvicorn start command, Docker runtime or second Node backend is needed.
+
+Ordered top-level rewrites route `/api` and `/api/*` to backend, preserving the
+original path, method, query string and body. All remaining paths go to frontend;
+the UI uses `/#overview`, `/#scenarios`, etc. API errors do not fall back to HTML.
+All browser API requests use relative `/api/...` URLs. There are **no runtime
+service bindings**: the frontend is static browser code, and Python does not
+call it. PVGIS/Frankfurter remain external provider HTTP calls from Python.
+
+**Durable interactive hosting is still blocked by storage.** Existing SQLite
+cannot provide shared durable scenario/results/production/PVGIS/FX/EMS storage
+on Vercel Functions. This change does not migrate any database or implement an
+external database adapter. Merely supplying `DATABASE_URL` does not enable one.
+
+| Environment | Vercel Services value / action |
+| --- | --- |
+| `VITE_DEMO_MODE` | `false` (also enforced by `build:vercel`) |
+| `CHAMCHURI_STORAGE_MODE` | Set `ephemeral` **only for temporary interactive testing**, acknowledging data loss and per-instance isolation. Omit to block storage-dependent features explicitly. |
+| `VERCEL` | Injected by Vercel as `1`; do not set it for ordinary local use. |
+| `CHAMCHURI_WORKBOOK` | Leave unset. Backend defaults to its staged, hashed workbook. Remove any old Render/local path override. |
+| `CHAMCHURI_SCENARIO_DB`, `CHAMCHURI_DEMO_DB` | Leave unset on Vercel. These local paths cannot create durable storage; hosted scratch SQLite always uses the runtime temporary directory. |
+| `API_PROXY_TARGET`, `BACKEND_URL` | Not required. No production localhost proxy or browser service binding. |
+| `CHAMCHURI_FRONTEND_DIST` | Not required. The backend does not serve frontend files on Vercel. |
+
+Without the storage opt-in, baseline Overview/Load Analysis/protected Economics
+remain available; scenario/solar/EMS/FX routes return an explicit 503. With
+`ephemeral`, editing/importing/calculating/saving works **only on the current
+warm instance**. Another request can reach a different instance with no such
+record; restarts/redeploys can erase everything. A visible warning is always
+shown. This is not a substitute for the required external persistence layer.
+Use separate external databases per deployment environment when that adapter
+is added; never upload a private SQLite database or credentials to GitHub.
+
+Build and verify from PowerShell at the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe backend/tools/prepare_vercel.py
+Set-Location frontend
+npm.cmd ci --no-fund --no-audit
+npm.cmd run build:vercel
+Set-Location ../backend
+..\.venv\Scripts\python.exe -m unittest discover -s tests
+..\.venv\Scripts\python.exe -m app.reconcile --output ../data/processed/reconciliation.json
+Set-Location ..
+```
+
+The backend build command stages the original workbook in ignored
+`backend/source-data/`, verifies its original SHA-256 and S4 table hash, and
+includes those files plus `app/presets/` in the function. The source files are
+never modified or served publicly. Keep `data/raw/` and `backend/app/presets/`
+in the checkout; keep outside-root source access available to service builds.
+`.vercelignore` excludes private databases, secrets, local environments and QA
+artifacts. Never publish the whole backend directory as static files.
+
+In Vercel: import the GitHub repository as one project, choose **Services**,
+repository root, Node 22, and set the variables above for Preview/Production.
+Remove previous project-wide demo Build/Install/Output overrides; service-specific
+commands are in the root config. The existing `frontend/vercel.json` belongs to
+the standalone static demo and is not the project configuration for Services.
+Confirm both services are recognized in the build logs. Do not deploy a full
+interactive site as if durable saves were ready: choose external persistence
+first, or knowingly limit the deployment to temporary testing.
+
+Live Loads producer/start/stop/SSE return a clear **503** on Vercel; no local
+background task or pretend telemetry fallback is created. Local Live Loads is
+unchanged. A future shared telemetry service/producer needs separate work.
+Custom hourly API reads require `?date=YYYY-MM-DD` on Vercel; stored full-year
+results and monthly/annual summaries remain intact. Very large uploads still
+need an external-upload/chunking design; function request/time/storage limits
+apply. Protect public access: the app still has no user authentication.
+
+See [Vercel Services preparation and verification](docs/vercel-services-results.md)
+for blockers, exact routing checks and the distinction between local QA and a
+real Vercel deployment. Nothing has been pushed or deployed automatically.
+
+## Vercel Hobby — read-only precomputed demo (separate deployment)
 
 The shareable demo includes **Overview** and **Economics** with precomputed
 2019 S0–S3 results, scenario/date/hour selection and financial comparison guards.

@@ -29,7 +29,7 @@ const path = require('node:path');
       await route.continue();
     });
     await page.goto(url);
-    await page.getByRole('status').waitFor();
+    await page.getByRole('status').filter({hasText:'Loading baseline results'}).waitFor();
     results.push('Loading state visible while real API request is pending');
     await ready();
     assert(await page.getByText('THB 9,917,063.47', { exact: true }).count() >= 1);
