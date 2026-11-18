@@ -1,4 +1,5 @@
 import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
+import {DEMO_MODE} from './dataSource';
 
 type Display = {currency:string; requested_currency:string; thb_rate:number; status:string; message:string; snapshot:any};
 type Context = {display:Display; requested:string; busy:boolean; online:boolean; select:(v:string)=>void; refresh:()=>void; money:(v:number|null|undefined)=>string};
@@ -11,6 +12,7 @@ export function CurrencyProvider({children}:{children:ReactNode}) {
   const snapshot=useRef<string|null>(null);
   useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
   useEffect(()=>{
+    if(DEMO_MODE){setDisplay(native);setBusy(false);return;}
     if(requested==='THB'){setDisplay(native);setBusy(false);return;}
     if(!online){setBusy(false);setDisplay(old=>old.snapshot?.thb_display_rates?.[requested] ? {...old,currency:requested,requested_currency:requested,thb_rate:old.snapshot.thb_display_rates[requested],status:'stale',message:'Offline. Cached snapshot retained; current-rate refresh unavailable.'}:{...native,requested_currency:requested,status:'unavailable',message:'Offline. No usable currency snapshot; display retained in THB.'});return;}
     const controller=new AbortController();let disposed=false;setBusy(true);
@@ -28,6 +30,7 @@ export function CurrencyProvider({children}:{children:ReactNode}) {
 
 export function CurrencyToolbar(){
   const {display,requested,busy,online,select,refresh}=useCurrency();
+  if(DEMO_MODE)return <section className="currency-bar demo-banner" aria-label="Precomputed demo"><strong>Demo — precomputed results</strong><span>Read only · THB · no live FX. Editing and calculations remain in the local application.</span></section>;
   return <section className="currency-bar" aria-label="Shared currency display"><div className="currency-controls"><label>Display currency<select aria-label="Display currency" value={requested} disabled={busy} onChange={e=>select(e.target.value)}>{['THB','EGP','USD'].map(c=><option key={c}>{c}</option>)}</select></label><span>Showing <strong>{display.currency}</strong> · input editors and calculations stay THB</span>{requested!=='THB'&&<button disabled={busy||!online} onClick={refresh}>Refresh rates</button>}</div>
     {busy&&<p role="status">Loading currency snapshot… figures retain their labelled prior currency.</p>}
     {(display.status==='stale'||display.status==='unavailable')&&<p role="alert" className="fx-warning">{display.status==='stale'?'Stale FX snapshot. Using cached conversion rates.':'Currency conversion unavailable. Showing THB.'} {!online?'Offline — reconnect to refresh.':'Use Refresh rates to retry.'}</p>}

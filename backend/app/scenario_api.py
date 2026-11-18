@@ -8,12 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .scenarios import ScenarioConflict, ScenarioNotFound, ScenarioStore
 from .pv_assets import ProductionImport, HypotheticalProduction
+from .presets import PresetProductionConfirmation, catalog, production_input
 
 
 class CreateScenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     base_scenario: Literal["S0", "S1", "S2", "S3"]
+    preset_id: Literal["S4"] | None = None
 
 
 class SaveScenario(BaseModel):
@@ -57,7 +59,18 @@ def make_router(ready, store: ScenarioStore):
     def create(payload: CreateScenario):
         if not payload.name.strip():
             raise HTTPException(422, {"message": "Scenario name cannot be blank"})
-        return call(store.create, payload.name.strip(), payload.base_scenario)
+        return call(lambda n, b, s: store.create(n, b, s, preset_id=payload.preset_id), payload.name.strip(), payload.base_scenario)
+
+    @router.get("/templates")
+    def templates():
+        return catalog()
+
+    @router.post("/production/presets/S4", status_code=201)
+    def preset_production(payload: PresetProductionConfirmation):
+        def attach(source):
+            metadata, values, flags, csv_text = production_input(payload, source)
+            return store.store_production(metadata, values, flags, csv_text)
+        return call(attach)
 
     @router.get("/{ident}")
     def detail(ident: str):

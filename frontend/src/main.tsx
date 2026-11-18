@@ -9,10 +9,11 @@ import LoadAnalysis from './LoadAnalysis';
 import EMSComparison from './EMSComparison';
 import LiveLoads from './LiveLoads';
 import {CurrencyProvider,CurrencyToolbar,useCurrency} from './Currency';
+import {DEMO_MODE, dataFetch as fetch, demoManifest} from './dataSource';
 
 const number = (v: number, digits = 1) => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 const shortDate = (v: string) => new Date(v + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const scenarioNames = { S0: 'Existing rooftop PV', S1: 'Expanded rooftop PV', S2: 'Expanded PV + battery', S3: 'Existing PV + battery' };
+const scenarioNames: Record<string,string> = { S0: 'Existing rooftop PV', S1: 'Expanded rooftop PV', S2: 'Expanded PV + battery', S3: 'Existing PV + battery' };
 
 function Icon({ name, size = 21 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -64,7 +65,8 @@ function PowerChart({ hours, selected, setSelected }: { hours: Hour[]; selected:
 
 function App() {
   const {money:thb,display}=useCurrency();
-  const route = () => location.hash === '#scenarios' ? 'scenarios' : location.hash === '#solar' ? 'solar' : location.hash === '#economics' ? 'economics' : location.hash === '#load' ? 'load' : location.hash === '#ems' ? 'ems' : location.hash === '#live' ? 'live' : 'overview';
+  const route = () => DEMO_MODE && ['#scenarios','#solar','#load','#ems','#live'].includes(location.hash) ? 'demo-unavailable' : location.hash === '#scenarios' ? 'scenarios' : location.hash === '#solar' ? 'solar' : location.hash === '#economics' ? 'economics' : location.hash === '#load' ? 'load' : location.hash === '#ems' ? 'ems' : location.hash === '#live' ? 'live' : 'overview';
+  const [demoInfo,setDemoInfo]=useState<any>(null);
   const [view, setView] = useState(route);
   useEffect(() => {
     const update = () => setView(route());
@@ -79,6 +81,7 @@ function App() {
   const [message, setMessage] = useState('');
   const [retry, setRetry] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
+  useEffect(()=>{if(DEMO_MODE&&online){let disposed=false;demoManifest().then(v=>{if(!disposed)setDemoInfo(v);}).catch(()=>{});return()=>{disposed=true;};}},[online,retry]);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener('online', update); window.addEventListener('offline', update);
@@ -117,29 +120,31 @@ function App() {
       <a className="brand" href="#overview" aria-label="Chamchuri Energy overview"><span><Icon name="leaf" size={35} /></span><strong>CHAMCHURI<br />ENERGY</strong></a>
       <p className="brand-caption">Energy Management Platform</p>
       <nav aria-label="Primary navigation"><a className={view === 'overview' ? 'nav-active' : 'nav-planned'} href="#overview" aria-label="Overview" aria-current={view === 'overview' ? 'page' : undefined}><Icon name="building" /><span>Overview</span></a>
-        <a className={view === 'solar' ? 'nav-active' : 'nav-planned'} href="#solar" aria-label="Solar explorer" aria-current={view === 'solar' ? 'page' : undefined}><Icon name="sun" /><span>Solar explorer</span></a>
+        {!DEMO_MODE && <a className={view === 'solar' ? 'nav-active' : 'nav-planned'} href="#solar" aria-label="Solar explorer" aria-current={view === 'solar' ? 'page' : undefined}><Icon name="sun" /><span>Solar explorer</span></a>}
         <a className={view === 'economics' ? 'nav-active' : 'nav-planned'} href="#economics" aria-label="Economics" aria-current={view === 'economics' ? 'page' : undefined}><Icon name="money"/><span>Economics</span></a>
-        <a className={view === 'load' ? 'nav-active' : 'nav-planned'} href="#load" aria-label="Load analysis" aria-current={view === 'load' ? 'page' : undefined}><Icon name="chart"/><span>Load analysis</span></a>
-        <a className={view === 'ems' ? 'nav-active' : 'nav-planned'} href="#ems" aria-label="Battery EMS" aria-current={view === 'ems' ? 'page' : undefined}><Icon name="compare"/><span>Battery EMS</span></a>
-        <a className={view === 'live' ? 'nav-active' : 'nav-planned'} href="#live" aria-label="Live loads" aria-current={view === 'live' ? 'page' : undefined}><Icon name="battery"/><span>Live loads</span></a>
-      <a className={view === 'scenarios' ? 'nav-active' : 'nav-planned'} href="#scenarios" aria-label="Scenarios & EMS" aria-current={view === 'scenarios' ? 'page' : undefined}><Icon name="compare" /><span>Scenarios & EMS</span></a></nav>
+        {!DEMO_MODE && <a className={view === 'load' ? 'nav-active' : 'nav-planned'} href="#load" aria-label="Load analysis" aria-current={view === 'load' ? 'page' : undefined}><Icon name="chart"/><span>Load analysis</span></a>}
+        {!DEMO_MODE && <a className={view === 'ems' ? 'nav-active' : 'nav-planned'} href="#ems" aria-label="Battery EMS" aria-current={view === 'ems' ? 'page' : undefined}><Icon name="compare"/><span>Battery EMS</span></a>}
+        {!DEMO_MODE && <a className={view === 'live' ? 'nav-active' : 'nav-planned'} href="#live" aria-label="Live loads" aria-current={view === 'live' ? 'page' : undefined}><Icon name="battery"/><span>Live loads</span></a>}
+      {!DEMO_MODE && <a className={view === 'scenarios' ? 'nav-active' : 'nav-planned'} href="#scenarios" aria-label="Scenarios & EMS" aria-current={view === 'scenarios' ? 'page' : undefined}><Icon name="compare" /><span>Scenarios & EMS</span></a>}</nav>
       <div className="sidebar-foot"><span className="signal-dot" /> {view === 'live' ? 'Synthetic demo source' : 'Historical analysis'}<p>{view === 'live' ? <>Local software only<br />No hardware connected</> : <>Chamchuri 5 · Bangkok<br />Workbook baseline / 2019</>}</p></div>
     </aside>
     <main id="overview" hidden={view !== 'overview'}>
       <header className="page-header"><div><span className="eyebrow">CHAMCHURI 5 · BANGKOK</span><h1>Energy overview</h1><p>Understand your building. Explore its energy.</p></div>
         <div className="filters"><label>Simulation day<input aria-label="Simulation day" type="date" value={date} onChange={e => { if (e.target.value) setDate(e.target.value); }} /></label>
-          <label>Baseline scenario<select aria-label="Baseline scenario" value={scenario} onChange={e => setScenario(e.target.value as ScenarioId)}>{Object.entries(scenarioNames).map(([id, title]) => <option value={id} key={id}>{id} · {title}</option>)}</select></label>
+          <label>{DEMO_MODE?'Demo scenario':'Baseline scenario'}<select aria-label={DEMO_MODE?'Demo scenario':'Baseline scenario'} value={scenario} onChange={e => setScenario(e.target.value as ScenarioId)}>{(DEMO_MODE&&demoInfo?demoInfo.scenarios:Object.entries(scenarioNames).map(([id,name])=>({id,name}))).map((s:any)=><option value={s.id} key={s.id}>{s.id} · {s.name}</option>)}</select></label>
           <button className="primary" disabled={status === 'loading' || !online} onClick={() => setRetry(x => x + 1)}><Icon name="refresh" size={17} />Refresh view</button>
         </div>
       </header>
-      <div className="context-bar"><span className="badge">Historical simulation</span><span>2019 load + modeled PV · hourly averages · {display.currency}</span><span className={`api-state ${status === 'ready' ? 'connected' : ''}`}><i />{status === 'ready' ? 'Calculation service connected' : status === 'loading' ? 'Loading calculation' : 'Results unavailable or out of date'}</span></div>
+      <div className="context-bar"><span className="badge">Historical simulation</span><span>2019 load + modeled PV · hourly averages · {display.currency}</span><span className={`api-state ${status === 'ready' ? 'connected' : ''}`}><i />{status === 'ready' ? DEMO_MODE?'Precomputed results loaded':'Calculation service connected' : status === 'loading' ? 'Loading calculation' : 'Results unavailable or out of date'}</span></div>
       {status !== 'ready' && <div className={`notice ${status === 'loading' ? 'loading' : 'warning'}`} role={status === 'loading' ? 'status' : 'alert'}>
         <strong>{status === 'loading' ? 'Loading baseline results…' : status === 'empty' ? 'No data for this selection' : status === 'offline' ? 'Offline' : status === 'stale' ? 'Source changed — results are stale' : 'Unable to load results'}</strong>
         <p>{message}{data && ` Previous results shown for ${shortDate(data.period.selected_date)} · ${data.scenario.id}.`}</p>
         {status !== 'loading' && <button className="text-button" onClick={() => setRetry(x => x + 1)}>Try again</button>}
       </div>}
+      {DEMO_MODE&&demoInfo?.omitted?.map((o:any)=><details key={o.id} className="notice warning"><summary>{o.id} unavailable — configuration required</summary><p>{o.message} Required: {o.required_physical_inputs.join(', ')}.</p></details>)}
       {!data && status === 'loading' && <div className="skeleton-grid" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <div key={i} />)}</div>}
       {data && h && <>
+        {DEMO_MODE&&<p className="notice loading">Exported {demoInfo?.exported_at?.slice(0,10) || '…'} (UTC) · {(data.annual.economics_mode || 'workbook_compatible').replaceAll('_',' ')} · source clock +07:00. Historical hourly averages. Economics flags incompatible comparisons.</p>}
         <section className="section-title"><div><h2>{shortDate(data.period.selected_date)}</h2><span>{data.scenario.id} · {data.scenario.name}</span></div><label className="hour-control">Inspect hour <input aria-label="Inspect hour" type="range" min="0" max="23" value={hour} onChange={e => setHour(Number(e.target.value))} /><strong>{`${hour.toString().padStart(2, '0')}:00–${(hour + 1).toString().padStart(2, '0')}:00`}</strong></label></section>
         <section className="stats" aria-label="Selected hour power and monthly bill">
           <Stat title="Building load" value={`${number(h.load_kw)} kW`} note="Hourly average" icon="building" color="blue" />
@@ -162,33 +167,35 @@ function App() {
         <section className="day-strip" aria-label="Selected day energy"><span>DAY TOTALS <small>kWh · {data.period.selected_date}</small></span>{[['Demand', data.day.load_kwh], ['Solar production', data.day.pv_kwh], ['Grid import', data.day.import_kwh], ['Export', data.day.export_kwh]].map(([label, value]) => <div key={String(label)}><small>{label}</small><strong>{number(Number(value), 1)} <em>kWh</em></strong></div>)}</section>
         <div className="details-row">
           <section className="panel"><div className="panel-heading"><div><h2>Monthly electricity account</h2><p>{data.period.month} · full billing month · {display.currency}</p></div><Icon name="money" /></div>
-            <dl className="ledger"><div><dt>Energy charges</dt><dd>{thb(data.monthly_bill.energy_thb)}</dd></div><div><dt>On-peak demand charge</dt><dd>{thb(data.monthly_bill.demand_thb)}</dd></div><div><dt>Service + Ft</dt><dd>{thb(data.monthly_bill.service_ft_thb)}</dd></div><div><dt>VAT</dt><dd>{thb(data.monthly_bill.vat_thb)}</dd></div><div><dt>Building export credit</dt><dd>−{thb(data.accounting.building_export_credit_thb)}</dd></div><div className="ledger-total"><dt>Building bill</dt><dd>{thb(data.accounting.building_bill_thb)}</dd></div><div><dt>Plant sales revenue</dt><dd>Not configured</dd></div><div><dt>Plant operating costs</dt><dd>Not configured</dd></div><div className="ledger-total soft"><dt>Combined net energy expenditure</dt><dd>{thb(data.accounting.combined_net_energy_expenditure_thb)}</dd></div></dl>
-            <p className="fine-print">No ground plant is configured. Plant sales and operating costs are not applicable; combined expenditure is the building bill only. Equipment O&M and capex belong to the lifecycle analysis.</p>
+            <dl className="ledger"><div><dt>Energy charges</dt><dd>{thb(data.monthly_bill.energy_thb)}</dd></div><div><dt>On-peak demand charge</dt><dd>{thb(data.monthly_bill.demand_thb)}</dd></div><div><dt>Service + Ft</dt><dd>{thb(data.monthly_bill.service_ft_thb)}</dd></div><div><dt>VAT</dt><dd>{thb(data.monthly_bill.vat_thb)}</dd></div><div><dt>Building export credit</dt><dd>−{thb(data.accounting.building_export_credit_thb)}</dd></div><div className="ledger-total"><dt>Building bill</dt><dd>{thb(data.accounting.building_bill_thb)}</dd></div><div><dt>Plant sales revenue</dt><dd>{data.ground_plant?.configured?thb(data.accounting.plant_sales_revenue_thb):'Not configured'}</dd></div><div><dt>Plant operating costs</dt><dd>{data.ground_plant?.configured?thb(data.accounting.plant_operating_costs_thb):'Not configured'}</dd></div><div className="ledger-total soft"><dt>Combined net energy expenditure</dt><dd>{thb(data.accounting.combined_net_energy_expenditure_thb)}</dd></div></dl>
+            <p className="fine-print">{data.ground_plant?.configured?'Plant sales already credited behind the meter are not deducted twice. Only separate-meter revenue is deducted outside the building bill; unknown financial inputs remain unavailable.':'No ground plant is configured. Plant sales and operating costs are not applicable; combined expenditure is the building bill only. Equipment O&M and capex belong to the lifecycle analysis.'}</p>
           </section>
-          <section className="panel battery-panel"><div className="panel-heading"><div><h2>Battery operation</h2><p>{data.battery.enabled ? 'Baseline dispatch · simulation only' : 'This scenario has no battery'}</p></div><Icon name="battery" /></div>
+          <section className="panel battery-panel"><div className="panel-heading"><div><h2>Battery operation</h2><p>{data.battery.enabled ? DEMO_MODE?'Saved dispatch · precomputed simulation':'Baseline dispatch · simulation only' : 'This scenario has no battery'}</p></div><Icon name="battery" /></div>
             {data.battery.enabled ? <><div className="soc-label"><strong>{number(h.soc_percent ?? 0, 1)}<small>% SOC</small></strong><span>{h.charge_kw > 0 ? 'Charging' : h.discharge_kw > 0 ? 'Discharging' : 'Idle'}<b>{number(h.stored_kwh ?? 0)} kWh stored</b></span></div><div className="soc-track"><div style={{ width: `${h.soc_percent}%` }} /></div>
               <div className="mini-stats"><div><small>Nameplate capacity</small><b>{data.battery.capacity_kwh} kWh</b></div><div><small>Charge / discharge limit</small><b>{data.battery.power_kw} kW</b></div></div>
               <p className="fine-print">{data.battery.dispatch}. Annual initial/final stored energy: {number(data.battery.initial_energy_kwh ?? 0)} / {number(data.battery.annual_final_energy_kwh ?? 0)} kWh. No terminal credit.</p></> : <div className="empty-battery"><Icon name="battery" size={42} /><p>Select S2 or S3 to inspect battery dispatch.</p></div>}
             <div className="simulation-note">Simulation settings do not control physical devices.</div>
           </section>
-          <section className="panel assets-panel"><div className="panel-heading"><div><h2>PV assets</h2><p>Separate identities · shared building meter</p></div><Icon name="sun" /></div>
+          <section className="panel assets-panel"><div className="panel-heading"><div><h2>PV assets</h2><p>{data.ground_plant?.connection_mode==='separate_export_meter'?'Building rooftop meter and independent ground export meter':'Separate identities · shared building meter'}</p></div><Icon name="sun" /></div>
             {data.assets.map(a => <div className="asset" key={a.id}><span className="asset-symbol"><Icon name="sun" /></span><div><strong>{a.name}</strong><small>{a.capacity_kwp} kWp · {a.enabled ? 'Included' : 'Disabled in this scenario'}</small></div><i className={a.enabled ? 'enabled-dot' : 'disabled-dot'} /></div>)}
-            <div className="planned-plant"><span className="eyebrow">CUSTOM SIMULATIONS</span><strong>Ground-mounted plant</strong><p>Behind-building or separate-export metering. Configure its own production, design, sale terms and eligibility in Scenarios & EMS.</p><a href="#scenarios" className="badge light">Configure a custom scenario</a></div>
+            {!DEMO_MODE&&<div className="planned-plant"><span className="eyebrow">CUSTOM SIMULATIONS</span><strong>Ground-mounted plant</strong><p>Behind-building or separate-export metering. Configure its own production, design, sale terms and eligibility in Scenarios & EMS.</p><a href="#scenarios" className="badge light">Configure a custom scenario</a></div>}
           </section>
         </div>
-        <section className="panel comparison"><div className="panel-heading"><div><h2>Annual scenario comparison</h2><p>Full 2019 · new-equipment economics · savings against S0</p></div><span className="badge light">Workbook baseline</span></div>
-          <div className="table-scroll"><table><thead><tr><th>Scenario</th><th>PV capacity</th><th>Battery</th><th>Annual bill</th><th>Gross saving / year</th><th>Payback</th><th>NPV · {data.finance.horizon_years} years</th></tr></thead><tbody>{data.comparison.map(s => <tr key={s.id} className={s.id === data.scenario.id ? 'selected-row' : ''}><td><button className="scenario-link" aria-label={`Select ${s.id}`} onClick={() => setScenario(s.id)}>{s.id} · {scenarioNames[s.id]}</button></td><td>{s.pv_kwp} kWp</td><td>{s.battery_kwh ? `${s.battery_kwh} kWh` : 'None'}</td><td>{thb(s.bill_thb)}</td><td>{thb(s.saving_thb)}</td><td>{s.payback.value === null ? 'N/A' : `${number(s.payback.value, 2)} years`}</td><td className={s.npv_thb < 0 ? 'negative' : ''}>{thb(s.npv_thb)}</td></tr>)}</tbody></table></div>
+        {data.ground_plant?.configured&&data.plant_day&&<section className="panel demo-plant-ledger"><h2>Ground plant · {data.ground_plant.connection_mode==='separate_export_meter'?'separate export meter':'behind building meter'}</h2><p>Source input, available AC and actual sold/exported energy are different quantities. Building-meter charts exclude a separate-meter plant. Input values retain their declared loss/clipping basis.</p><dl className="ledger">{[['Source input',data.plant_day.input_kwh],['Available after inverter cap',data.plant_day.available_kwh],['Actual plant exports',data.plant_day.export_kwh],['Export curtailment',data.plant_day.curtailed_kwh],['Additional inverter clipping',data.plant_day.inverter_clipping_kwh]].map(([label,value])=><div key={String(label)}><dt>{label} · selected day</dt><dd>{value==null?'Unavailable':`${number(Number(value))} kWh`}</dd></div>)}<div><dt>Source input · full 2019</dt><dd>{number(data.ground_plant.input_annual_kwh!)} kWh</dd></div><div><dt>Actual plant exports · full selected month</dt><dd>{number(data.plant_month!.export_kwh!)} kWh</dd></div></dl><details><summary>Published production assumptions</summary><pre>{JSON.stringify(data.ground_plant.production,null,2)}</pre></details></section>}
+        <section className="panel comparison"><div className="panel-heading"><div><h2>Annual scenario comparison</h2><p>Full 2019 · new-equipment economics · savings against S0</p></div><span className="badge light">{DEMO_MODE?'Precomputed scenarios':'Workbook baseline'}</span></div>
+          <div className="table-scroll"><table><thead><tr><th>Scenario</th><th>PV capacity</th><th>Battery</th><th>Annual bill</th><th>Gross saving / year</th><th>Payback</th><th>NPV · {DEMO_MODE?'saved horizon':`${data.finance.horizon_years} years`}</th></tr></thead><tbody>{data.comparison.map(s => <tr key={s.id} className={s.id === data.scenario.id ? 'selected-row' : ''}><td><button className="scenario-link" aria-label={`Select ${s.id}`} onClick={() => setScenario(s.id)}>{s.id} · {scenarioNames[s.id] || s.name}</button>{DEMO_MODE&&<small className="demo-comparison-basis">{s.economics_mode?.replaceAll('_',' ')} · {s.analysis_horizon_years} years</small>}</td><td>{s.pv_kwp} kWp</td><td>{s.battery_kwh ? `${s.battery_kwh} kWh` : 'None'}</td><td>{thb(s.bill_thb)}</td><td>{thb(s.saving_thb)}</td><td>{s.payback.value === null ? 'N/A' : `${number(s.payback.value, 2)} years`}</td><td className={s.npv_thb != null && s.npv_thb < 0 ? 'negative' : ''}>{thb(s.npv_thb)}</td></tr>)}</tbody></table></div>
           <p className="fine-print">Payback is capex ÷ year-one net benefit. Ratios beyond {data.finance.horizon_years} years do not imply recovery within the analysis horizon. Equipment benefits are not an independently evaluated EMS benefit.</p>
         </section>
       </>}
       <footer><span>CHAMCHURI ENERGY</span>Historical estimates · source assumptions retained · no live device connection</footer>
     </main>
-    {view === 'scenarios' && <ScenarioView />}
-    {view === 'solar' && <SolarExplorer />}
+    {view==='demo-unavailable'&&<main><section className="panel"><h1>Available in the local application</h1><p>This precomputed demo includes Overview and Economics only. Editing, saving, simulations, live location queries and Live Loads require the local FastAPI application.</p><a href="#overview">Browse precomputed Overview</a></section></main>}
+    {!DEMO_MODE && view === 'scenarios' && <ScenarioView />}
+    {!DEMO_MODE && view === 'solar' && <SolarExplorer />}
     {view === 'economics' && <EconomicsView/>}
-    {view === 'load' && <LoadAnalysis/>}
-    {view === 'ems' && <EMSComparison/>}
-    {view === 'live' && <LiveLoads/>}
+    {!DEMO_MODE && view === 'load' && <LoadAnalysis/>}
+    {!DEMO_MODE && view === 'ems' && <EMSComparison/>}
+    {!DEMO_MODE && view === 'live' && <LiveLoads/>}
   </div>;
 }
 

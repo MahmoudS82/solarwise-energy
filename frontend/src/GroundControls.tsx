@@ -5,9 +5,10 @@ type Props = {
   onChange: (value: Record<string, any>) => void; onBuildingLimit: (value: number | null) => void;
   api: (path: string, method?: string, body?: unknown) => Promise<any>;
   onBusy: (value: boolean) => void;
+  preset?: Record<string, any>;
 };
 
-export default function GroundControls({ value: g, buildingLimit, onChange, onBuildingLimit, api, onBusy }: Props) {
+export default function GroundControls({ value: g, buildingLimit, onChange, onBuildingLimit, api, onBusy, preset }: Props) {
   const [sources, setSources] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -16,6 +17,8 @@ export default function GroundControls({ value: g, buildingLimit, onChange, onBu
   const [stage, setStage] = useState('ac_before_inverter_limit');
   const [reference, setReference] = useState('');
   const [peak, setPeak] = useState(.75);
+  const [presetStage, setPresetStage] = useState('');
+  const [confirmedBasis, setConfirmedBasis] = useState(false);
   useEffect(() => { api('/production/sources').then(setSources).catch(e => setError(e.message)); }, [api]);
   const selected = sources.find(s => s.id === g.production_id);
   const moduleMode=g.sizing_mode==='modules';
@@ -43,6 +46,16 @@ export default function GroundControls({ value: g, buildingLimit, onChange, onBu
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); onBusy(false); }
   }
+  async function attachPreset() {
+    setBusy(true); onBusy(true); setError('');
+    try {
+      const source = await api('/production/presets/S4', 'POST', {design:design(), power_stage:presetStage,
+        reference_inverter_kw:presetStage==='ac_after_inverter_limit'?g.inverter_kw:null,
+        confirm_source_applicability:confirmedBasis, losses_already_included:confirmedBasis});
+      setSources(await api('/production/sources')); set('production_id',source.id); setConfirmedBasis(false);
+    } catch(e) {setError((e as Error).message);}
+    finally {setBusy(false); onBusy(false);}
+  }
   return <section className="ground-controls">
     <fieldset><legend>Ground-mounted PV · simulation asset</legend>
       <div className="scenario-form"><label className="check-label"><input aria-label="Enable ground plant" type="checkbox" checked={g.enabled ?? false} onChange={e => set('enabled', e.target.checked)} />Enable ground plant</label>
@@ -60,10 +73,11 @@ export default function GroundControls({ value: g, buildingLimit, onChange, onBu
     </fieldset>
     <fieldset><legend>Independent ground land & layout</legend><div className="scenario-form">{num('land_area_m2', 'Land area (m²)')}{num('usable_fraction', 'Usable land fraction')}{num('module_length_m', 'Module length (m)')}{num('module_width_m', 'Module width (m)')}{num('modules_per_row', 'Modules per row', '1')}{num('row_pitch_m', 'Row pitch including spacing (m)')}{num('setback_m', 'Setback on each side (m)')}{num('access_area_m2', 'Additional access area (m²)')}</div><p className="fine-print">Conservative rectangular rows: (row count × pitch + 2 × setback) × (row width + 2 × setback) + access area. Last row reserves a full row footprint. Pitch must fit the tilted module projection. This validates area, not shading or engineering eligibility. Rooftop area is not borrowed for the plant.</p></fieldset>
     <fieldset><legend>Ground production source · hourly averages</legend>
+      {preset?.id==='S4'&&<div className="notice warning"><h3>S4 · Repeated monthly representative day</h3><p>1,000 × 550 Wp = 550 kWp DC · crystalline silicon · fixed 15° tilt · 13.738 N, 100.529 E. Source-reported losses: 14% (provenance only, never applied again).</p>{preset.notices.map((text:string)=><p key={text}>{text}</p>)}<p>Input profile before simulation limits: <strong>767,489.25 kWh / 2019</strong>. Monthly values below are reconstructed, not independently verified against the missing plant screenshot.</p><div className="table-scroll"><table><caption>Reconstructed input-profile monthly energy (kWh), before inverter/export limits</caption><thead><tr><th>Month</th><th>kWh</th></tr></thead><tbody>{preset.expected_monthly_kwh.map((v:number,i:number)=><tr key={i}><td>2019-{String(i+1).padStart(2,'0')}</td><td>{v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>)}</tbody></table></div><p>Original orientation is ambiguous. Enter an explicitly confirmed/assumed source direction above using clockwise from north: south = 180°. This does not verify the original image.</p><label>Preset production AC/clipping basis<select aria-label="Preset production AC/clipping basis" value={presetStage} onChange={e=>{setPresetStage(e.target.value);setConfirmedBasis(false);}}><option value="">Requires confirmation</option><option value="ac_before_inverter_limit">Loss-adjusted AC-equivalent, before configured inverter cap</option><option value="ac_after_inverter_limit">Already clipped at the entered inverter rating</option></select></label><label className="check-label"><input aria-label="Confirm S4 production applicability" type="checkbox" checked={confirmedBasis} onChange={e=>setConfirmedBasis(e.target.checked)}/>I explicitly confirm/assume the entered direction and AC/clipping basis apply to this profile, with system losses already included. This is a user assumption, not verified source evidence.</label><button type="button" disabled={busy||!presetStage||!confirmedBasis||g.azimuth_deg==null} onClick={attachPreset}>Attach bundled S4 production</button></div>}
       <p className="fine-print">Ground PV never inherits rooftop production. Imports must cover all 8,760 source intervals, with explicit timezone offsets and quality flags. Header: <code>timestamp,power_kw_per_kwp,quality_flag</code>. Values are AC-equivalent kW per kWp; losses are already included. Select whether inverter clipping is already included.</p>
       {error && <div role="alert" className="notice warning">{error}</div>}
       <div className="scenario-form"><label>Saved ground production source<select aria-label="Saved ground production source" value={g.production_id || ''} onChange={e => set('production_id', e.target.value || null)}><option value="">No source selected</option>{sources.map(s => <option key={s.id} value={s.id}>{s.metadata.name} · {s.metadata.declaration}</option>)}</select></label></div>
-      {selected && <div className="notice loading"><strong>{selected.metadata.kind === 'pvgis_modeled_historical' ? 'PVGIS modeled historical production — not measurements or a forecast' : selected.metadata.declaration === 'hypothetical' ? 'Hypothetical production — not measured or PVGIS' : selected.metadata.declaration === 'user_declared_measurement_unverified' ? 'User-declared measurements — not independently verified' : 'User-supplied simulation — not measurements'}</strong><p>{selected.metadata.reference} · {selected.metadata.power_stage}</p></div>}
+      {selected && <div className="notice loading"><strong>{selected.metadata.profile_basis==='repeated_monthly_representative_day'?'Repeated monthly representative day — old-system reconstruction, not measurements':selected.metadata.kind === 'pvgis_modeled_historical' ? 'PVGIS modeled historical production — not measurements or a forecast' : selected.metadata.declaration === 'hypothetical' ? 'Hypothetical production — not measured or PVGIS' : selected.metadata.declaration === 'user_declared_measurement_unverified' ? 'User-declared measurements — not independently verified' : 'User-supplied simulation — not measurements'}</strong><p>{selected.metadata.reference} · {selected.metadata.power_stage}</p>{selected.metadata.preset_id==='S4'&&<p>Input-profile annual energy: 767,489.25 kWh before limits. Direction/loss/clipping applicability is user-confirmed, not independently verified. Resizing requires a new matching source.</p>}</div>}
       <div className="production-options"><div><h3>Import an hourly file</h3><div className="scenario-form"><label>Hourly production CSV<input aria-label="Hourly production CSV" type="file" accept=".csv,text/csv" onChange={e => setFile(e.target.files?.[0] || null)} /></label><label>Production classification<select aria-label="Production classification" value={declaration} onChange={e => setDeclaration(e.target.value)}><option value="simulation">Simulation</option><option value="hypothetical">Hypothetical</option><option value="user_declared_measurement_unverified">User-declared measurement (unverified)</option></select></label><label>Inverter clipping in file<select aria-label="Inverter clipping in file" value={stage} onChange={e => setStage(e.target.value)}><option value="ac_before_inverter_limit">Not included — apply configured inverter limit</option><option value="ac_after_inverter_limit">Already included — do not apply twice</option></select></label><label>Production reference / assumptions<input aria-label="Production reference / assumptions" value={reference} onChange={e => setReference(e.target.value)} /></label></div><button type="button" className="secondary" disabled={busy || !file} onClick={() => production(false)}>Validate and import CSV</button></div>
         <div><h3>Explicit development profile</h3><p className="fine-print">Synthetic sine curve, 06:00–18:00 in the entered timezone. Ignores weather and location/tilt yield. Never represented as measurements or PVGIS. Design changes require a matching source.</p><label className="standalone-label">Hypothetical peak (kW/kWp)<input aria-label="Hypothetical peak (kW/kWp)" type="number" min="0.01" max="1" step=".01" value={peak} onChange={e => setPeak(Number(e.target.value))} /></label><button type="button" className="secondary" disabled={busy} onClick={() => production(true)}>Generate hypothetical production</button></div></div>
       {busy && <p role="status">Validating production…</p>}

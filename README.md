@@ -18,7 +18,223 @@ Set-Location ..
 
 No activation, secrets or Excel installation is required. Python dependencies are pinned in `backend/requirements.txt`: openpyxl/NumPy for calculations, FastAPI/Uvicorn for local HTTP, Pydantic 2 for validation, httpx for PVGIS and API tests. No new Python dependency was needed for milestone 5. Frontend versions are pinned with `frontend/package-lock.json`; Leaflet 1.9.4 and its types provide the map. Existing development tools were updated to Vite 6.4.5 and Playwright 1.55.1 to resolve the concrete npm advisories encountered during installation (no browser download). Vite serves/builds React/TypeScript and proxies requests to Python; there is no separate Node calculation backend.
 
-## Run the local Overview
+## Vercel Hobby — read-only precomputed demo
+
+The shareable demo includes **Overview** and **Economics** with precomputed
+2019 S0–S3 results, scenario/date/hour selection and financial comparison guards.
+It is explicitly labelled **Demo — precomputed results**. It uses **THB only**;
+there is no live or historical FX conversion. Editing, saving, recalculation,
+PVGIS/location queries, Load Analysis, EMS replay and Live Loads remain in the
+local API-backed application. No backend, database or credentials are deployed.
+
+### Export and preview
+
+After the Python/frontend Setup above, from the repository root:
+
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m app.export_demo
+Set-Location ../frontend
+npm.cmd ci --no-fund --no-audit
+npm.cmd run build:demo
+$env:VITE_DEMO_MODE = 'true'
+npm.cmd run preview
+```
+
+Open **http://127.0.0.1:4173/**. No running Python service is needed by the demo.
+The exporter independently calculates and reconciles S0–S3 before writing
+`frontend/demo-data/demo/`. Commit that directory, including its manifest and
+all referenced JSON files, with the code. **Do not ignore these approved JSON
+files.** Vercel builds them from Git; it does not regenerate them or read XLSX/
+SQLite. Regenerate and review the JSON locally before publishing changed results.
+`--exported-at 2026-11-09T12:00:00+00:00` optionally fixes metadata for byte-for-byte
+reproduction; otherwise the exporter records the actual UTC export time.
+
+Monthly chunks contain authoritative hourly values/flags and per-day totals.
+Opening Overview loads only the chosen scenario/month; Economics loads the
+chosen annual records and Python-precomputed pairwise comparisons. React does
+lookups/formatting, not energy, billing or finance calculations. The build checks
+every export hash and publishes **only** the manifest's JSON allowlist. Browser
+hash checks reject mixed/corrupt export data; missing files show errors/retry.
+The original workbook, raw uploads, private notes and SQLite files are absent
+from the build output. Source assumptions, units and quality flags remain public
+with the approved derived results. No production FX snapshot is exported.
+
+### S4 publication selection
+
+The current release exports S0–S3 only: the ordinary local scenario database
+contains no saved/calculated S4 copies. The demo explicitly reports S4 as not
+included. Required physical prerequisites are a saved S4, explicit source
+direction/AC/clipping/loss applicability, attached production, inverter capacity,
+land/layout and the appropriate meter export limit. The original plant table
+verification remains unresolved as documented below. No QA example is promoted
+to a public scenario automatically.
+
+After configuring/calculating S4 in the local app, inspect the saved list:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/scenarios | Format-Table id,name,revision,stale
+```
+
+Then, from `backend/`, explicitly select only copies approved for publication:
+
+```powershell
+..\.venv\Scripts\python.exe -m app.export_demo --database ../data/local/scenarios.sqlite3 --s4 custom-REPLACE_WITH_APPROVED_ID
+```
+
+Repeat `--s4 custom-OTHER_APPROVED_ID` in that command to include both connection
+modes. Each must have a current, source-matching, successful full-year result;
+stale/incomplete copies fail export. They publish as **S4-behind** and
+**S4-separate**, with separate mode labels, revision/snapshot identities and
+meter accounting. The database is opened read-only; no calculations or revisions
+are written by the exporter. Private names/evidence notes/raw uploads are not
+exported. Missing money alone does not prevent a valid physical result from
+being exported: affected revenue, bill, cash-flow and financial metrics stay null.
+Input plant production is shown separately from exports after limits.
+
+### Exact Vercel settings and GitHub import
+
+Official documentation checked 2026-11-09:
+[Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite),
+[build settings](https://vercel.com/docs/builds/configure-a-build),
+[Hobby plan](https://vercel.com/docs/plans/hobby). Hobby is for personal,
+non-commercial use; this static academic demo does not require paid compute.
+Provider account eligibility and actual hosted operation have not been tested.
+
+1. Commit/push the code, lockfile and **approved `frontend/demo-data/`** to your
+   personal GitHub repository. Keep `.env`, `data/local/`, dependencies and build
+   output ignored. Existing original sources can stay in the private repository;
+   they are not part of the published frontend.
+2. In Vercel choose **Add New → Project → Import Git Repository**, connect
+   GitHub and select the repository. Select your personal Hobby account.
+3. Set the following. The checked-in **frontend/vercel.json** already supplies
+   the build/install/output settings:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `frontend` |
+| Framework Preset | `Vite` |
+| Node.js Version | `22.x` (also pinned in package engines) |
+| Install Command | `npm ci --no-fund --no-audit` |
+| Build Command | `npm run build:demo` |
+| Output Directory | `dist` |
+| Environment variable | `VITE_DEMO_MODE=true` for Production and Preview |
+| Include files outside Root Directory | Off; all build inputs are inside frontend |
+| Backend/API URL, secrets, database | None |
+
+4. Deploy, open the resulting **Production** URL, and test Overview/Economics
+   before sharing. If Vercel protection requires login, review your project's
+   Deployment Protection settings for the intended audience.
+
+Navigation uses **hash routes** (`/#overview`, `/#economics`), so no SPA rewrite
+is required. Do not add `/api` proxies or catch-all rewrites to the Vercel demo.
+Only `dist` is published; no Python functions, Docker service or SQLite are
+involved. Preparation/tests do not create a Vercel project or publish externally.
+
+### Return to local editing
+
+Stop preview, clear a shell-level demo override if set, and rebuild normally:
+
+```powershell
+Remove-Item Env:VITE_DEMO_MODE -ErrorAction SilentlyContinue
+Set-Location ..
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+The normal default is API-backed. `run.ps1` rebuilds that mode and starts Python;
+do not use `-SkipBuild` to switch from an existing demo bundle. Local SQLite,
+PVGIS/FX and editing flows remain unchanged. Full details, commands and observed
+verification: [Vercel demo preparation](docs/vercel-demo-results.md).
+
+## Run everything from one server (local editing)
+
+After Setup, from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+This builds React and starts Python on **http://127.0.0.1:8000/**. UI, API and
+API documentation use one origin; Node is needed only to build, not to run the
+finished application. Stop with Ctrl+C. Reuse an existing build with
+`-SkipBuild`, or choose another free port with `-Port 8010`. An already running
+server on the selected port must be stopped first. The execution-policy flag
+applies only to this process; it does not change machine policy.
+
+Equivalent manual commands (PowerShell, repository root):
+
+```powershell
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+FastAPI serves only the built index and `/assets/`, never the repository,
+workbook, databases or `.env`. Navigation uses `/#overview`, `/#solar`, etc.;
+unknown API/assets stay 404, not HTML fallback. An unbuilt index returns an
+explicit `frontend_not_built` 503 while API-only development still works.
+Build **before** starting Python, or restart it after the first build.
+Optional `CHAMCHURI_FRONTEND_DIST` changes the build directory; backend
+configuration must be exported into the process, not merely written in `.env`.
+
+For a temporary share without an account/card, install cloudflared once:
+
+```powershell
+winget install --id Cloudflare.cloudflared --exact
+```
+
+While the single server is running, in another terminal:
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:8000
+```
+
+If the executable is not on PATH, the verified installation on this workstation
+can be invoked with:
+
+```powershell
+& "C:\Program Files (x86)\cloudflared\cloudflared.exe" tunnel --url http://127.0.0.1:8000
+```
+
+Share the printed HTTPS URL. The computer, internet connection and both
+processes must remain running; stopping the tunnel invalidates its URL.
+[Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+are temporary development previews, not permanent hosting, and do not support
+SSE (Live Loads streaming). The tunnel itself was not started as part of the
+single-server verification. The app has no authentication: recipients can edit
+and delete shared custom scenarios. Share with trusted recipients only.
+
+### Portable Docker deployment
+
+The root `Dockerfile` builds React with Node 22, then runs only Python 3.12 as
+a non-root user. No separate frontend service, API proxy or CORS setup is needed.
+For a Docker-capable host, point its build at the root Dockerfile. It must allow
+outbound HTTPS for PVGIS/FX. The default port is 8000; a host-provided `PORT`
+is honored. Health path: `/api/health`. Run **one** process/replica; local SQLite
+and the demo lifecycle are not designed for independent replicas.
+
+With Docker installed, from the root:
+
+```powershell
+docker build -t chamchuri-energy .
+docker volume create chamchuri-data
+docker run --rm --name chamchuri-energy -p 127.0.0.1:8000:8000 --mount source=chamchuri-data,target=/app/data/local chamchuri-energy
+```
+
+The named volume starts empty; it does not automatically copy local saved
+scenarios or caches. Reuse the same volume to preserve new scenarios, PVGIS/FX
+sources, EMS archives and the separate demo DB across container replacement.
+A newly created volume is initialized from the image's writable local directory.
+On a hosted service, configure an equivalent durable volume at `/app/data/local`.
+Without persistent storage, SQLite changes are lost when the instance is replaced.
+Do not commit existing databases or secrets to GitHub or the image. The workbook
+is included as an unchanged input; it is not publicly served.
+
+This packaging does not bypass a hosting provider's card requirement or guarantee
+free permanent hosting. Docker build/runtime commands are provided for hosts
+with Docker; see [deployment verification](docs/single-server-deployment.md) for
+what was actually tested on this workstation.
+
+## Development with frontend hot reload
 
 In PowerShell terminal 1, from the repository root:
 
@@ -88,6 +304,77 @@ node tests/economics.cjs
 The browser commands require the running servers above and installed Chrome;
 use port 4173 for production preview. Restart an already-running backend to load
 the Python fixes, then refresh the frontend. No dependency/configuration change.
+
+## S4 — Ground PV preset, 550 kWp
+
+S4 is a source-controlled template in **Scenarios & EMS**, not a fifth protected
+workbook scenario. No upload, network call, database seed or migration is needed
+to discover it on a clean installation. New copies use the existing custom
+revision, simulation and Economics flows. Protected S0–S3 are unchanged.
+
+**Source limitation:** the requested `PV power PLANT [KWh]` attachment/original
+spreadsheet is not present in this checkout or request. The bundled 24×12 plant
+kWh table is explicitly reconstructed from the workbook's old-system
+`PV_From_SheetFinal!B17:M40` under the requested reuse assumption. This exactly
+reproduces the user-supplied **767,489.25 kWh** annual target. Monthly totals are
+verified against those underlying workbook values, not independently against
+the missing plant screenshot. No unseen cells or image finance were transcribed.
+
+After starting the application above:
+
+1. Open **Scenarios & EMS** (`/#scenarios`). Set **Scenario template** to
+   **S4 · Ground PV — 550 kWp**, choose **Copy baseline** S0/S1/S2/S3 and a new
+   name, then **Create custom scenario**. Its rooftop/battery settings come from
+   that parent. Custom copies use the existing corrected economics default;
+   the selected parent is not silently added to protected Overview calculations.
+2. In the ground controls, choose **Connection mode**. Enter inverter capacity,
+   independent land/layout dimensions and the applicable export cap (shared
+   building cap for behind-meter, separate plant cap for separate-meter).
+3. The original azimuth convention is ambiguous. Enter a source direction you
+   explicitly confirm or assume in **Plant orientation (degrees clockwise from
+   north)**; south is 180 in this application's convention. No direction is
+   preselected. Coordinates, 15° tilt and 1,000 × 550 Wp are already recorded.
+4. In **Ground production source**, inspect the reconstruction notice and
+   monthly input totals. Select **Preset production AC/clipping basis** and tick
+   **Confirm S4 production applicability** only if you explicitly accept the
+   entered direction, loss inclusion and clipping basis as verified evidence
+   or a labelled simulation assumption. Click **Attach bundled S4 production**.
+   This creates an immutable 8,760-hour source without a CSV upload. For already
+   clipped output, the entered inverter must be the source's reference rating.
+   Do not guess it when evidence/assumption is unavailable; leave the copy
+   incomplete. Source-reported 14% losses are never applied a second time.
+5. Supply sale price, sales tax fraction, capex, O&M, land lease and connection
+   costs where known, with their status/evidence. Blank remains missing. Physical
+   simulation can run without money inputs after its physical/source prerequisites
+   are supplied; affected bills/revenue/NPV/IRR/payback remain unavailable.
+6. **Save revision → Recalculate saved scenario**. Inspect the saved results and
+   select the custom copy in **Economics**. The financial reference stays the
+   engine's labelled S0 reference; choosing an operating comparison baseline
+   does not redefine stored lifecycle metrics.
+7. Create a second S4 copy with the same parent/design and the other connection
+   mode to retain both results separately. Changing one copy does not edit another.
+
+Unknowns are deliberately not defaulted: orientation, AC/clipping applicability,
+inverter, land/layout, meter caps, sale terms, costs and connection eligibility.
+The image's 2,367,628 THB is not used. Source-bound design edits make calculations
+stale or require matching production; the absolute 550 kWp table cannot be
+silently resized. The original plant table is still needed for cellwise verification.
+
+Implementation and reconciliation details: [S4 preset](docs/s4-ground-preset.md).
+Focused tests, from the repository root:
+
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m unittest discover -s tests -p test_presets.py -v
+Set-Location ../frontend
+npm.cmd run build
+$env:OVERVIEW_URL = 'http://127.0.0.1:8000'
+node tests/s4-preset.cjs
+```
+
+The browser script requires the running single server and installed Chrome. It
+creates explicitly named QA copies with hypothetical completed physical inputs;
+use a separate `CHAMCHURI_SCENARIO_DB` for browser testing.
 
 ## Live Loads — synthetic demo only (milestone 8A)
 

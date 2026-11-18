@@ -25,7 +25,44 @@ On 2026-10-26 the user confirmed alternative tools are permitted and
 authorized Python/FastAPI and React/TypeScript. This is user-confirmed
 authorization, not a permission verified from the assignment screenshot.
 
+## Delivery and calculation isolation
+
+Deployment can serve the built React UI directly from FastAPI on one origin.
+Only delivery changes: the workbook importer, dispatch, tariff, finance,
+scenario snapshots, PVGIS production and FX contracts remain unchanged.
+The static root exposes index/assets only, not source data or persistence files.
+See `single-server-deployment.md` and README for execution/verification.
+
+## Precomputed publication boundary
+
+`python -m app.export_demo` runs the existing independent model, then compares
+cached workbook targets only for validation (175,913 comparisons). Export fails
+on reconciliation/source-preservation failure. The API and export share the
+same `overview.project_overview` read-only projection; no dispatch/tariff/finance
+rules change. Existing `economics.project` and `economics.comparison` produce
+annual ledgers/statuses/cash flows and every selected comparison in Python.
+
+Source-controlled public JSON is split into one scenario/month of hourly/day
+data plus monthly/annual metadata, separate per-scenario Economics records and
+small precomputed comparison/verification manifests. Original quality flags and
+hourly-average kW/kWh/+07:00 assumptions remain. Browser code only selects,
+assembles, integrity-checks and formats Python outputs; it never sums/rebills.
+
+S4 requires explicit publication selection of a current saved result and is read
+through a query-only SQLite adapter without migrations/writes. Mode/revision/
+snapshot identities and missing financial values survive. Plant input profile,
+inverter-available generation, actual exports and curtailment are separate;
+separate-meter production never enters building charts/imports. Free-text private
+evidence/upload names and raw data are omitted. No sample/test completion is
+exported automatically. Current published data omits S4 because none is saved.
+
+The demo publishes THB only and makes no live FX/PVGIS/device calls. Browser and
+build-time SHA-256 checks prevent a mixed/corrupt precomputed snapshot from being
+silently used. This is a dated precomputed demo, not a new measurement/forecast
+or hosted simulation. Export/runtime details are in `vercel-demo-results.md`.
+
 ## Units and Time
+
 - Power: kW.
 - Energy: kWh.
 - PV nameplate capacity: kWp.
@@ -346,6 +383,27 @@ inputs and changes to area/capacity, price, tariff, profile and charging rules.
 A temporary workbook with poisoned engine/output caches produces unchanged
 calculated results and failed comparisons, proving the computation does not
 consume those caches. No original source is edited.
+
+## S4 representative-day input
+
+S4 is a preset for independent custom copies, not a protected engine path.
+Its source-controlled absolute plant-kWh table is explicitly reconstructed
+under the user's old-system-basis reuse assumption from workbook
+`PV_From_SheetFinal!B17:M40` Wh/kWp × 550/1000. The original plant image/table
+is unavailable; that distinction stays visible in source metadata and the UI.
+Repeating each month's 24 values across its 2019 days yields 767,489.25 kWh
+before any local limits. Monthly values reconcile to the underlying workbook;
+matching the annual target alone does not verify the missing plant table.
+
+`presets.production_input` converts each interval's absolute kWh to one-hour
+average kW, then divides by 550 for the existing import contract. No repeated
+capacity multiplication, loss factor or provider fetch is used at import.
+Direction and AC/clipping applicability require explicit user assumptions;
+these are saved in immutable production metadata without upgrading to verified
+source status. Existing ground-power clipping and per-meter curtailment apply
+only after the input profile. Fixed source capacity/design/loss checks prevent
+silent source reinterpretation. See `s4-ground-preset.md` for source limitations,
+monthly reconciliation, validation and exact UI steps.
 
 ## Custom multi-asset PV and meter accounting (milestone 4)
 

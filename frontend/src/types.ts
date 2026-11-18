@@ -1,4 +1,4 @@
-export type ScenarioId = 'S0' | 'S1' | 'S2' | 'S3';
+export type ScenarioId = 'S0' | 'S1' | 'S2' | 'S3' | 'S4-behind' | 'S4-separate';
 export type Metric = { value: number | null; status: string; candidates: number[] };
 export type Hour = {
   timestamp: string; load_kw: number; pv_kw: number; existing_rooftop_kw: number; added_rooftop_kw: number;
@@ -6,7 +6,9 @@ export type Hour = {
   stored_kwh: number | null; soc_percent: number | null; onpeak: boolean;
   building_source: string; floor_sources: string[];
 };
-export type Annual = { bill_thb: number; saving_thb: number; npv_thb: number; pv_kwp: number; battery_kwh: number;
+export type Annual = { bill_thb: number | null; saving_thb: number | null; npv_thb: number | null; pv_kwp: number; battery_kwh: number;
+  economics_mode?: string;
+  analysis_horizon_years?: number;
   import_kwh: number; peak_kw: number; om_thb: number; capex_thb: number; payback: Metric; irr: Metric };
 export type Asset = { id: string; name: string; enabled: boolean; capacity_kwp: number; production_source: {reference: string}; connection_mode: string };
 export type Overview = {
@@ -19,8 +21,10 @@ export type Overview = {
   battery: { enabled: boolean; capacity_kwh: number | null; power_kw: number | null; initial_energy_kwh: number | null;
     annual_final_energy_kwh: number | null; grid_charging: boolean; dispatch: string };
   monthly_bill: { demand_thb: number; energy_thb: number; service_thb: number; ft_thb: number; service_ft_thb: number; vat_thb: number; export_revenue_thb: number };
-  accounting: { building_import_charges_thb: number; building_export_credit_thb: number; building_bill_thb: number;
-    combined_net_energy_expenditure_thb: number; plant_sales_revenue_thb: number | null; plant_operating_costs_thb: number | null };
+  accounting: { building_import_charges_thb: number; building_export_credit_thb: number | null; building_bill_thb: number | null;
+    combined_net_energy_expenditure_thb: number | null; plant_sales_revenue_thb: number | null; plant_operating_costs_thb: number | null };
+  ground_plant?: {configured:boolean; connection_mode?:string; input_annual_kwh?:number; production?:Record<string,unknown>};
+  plant_day?: Record<string, number | null>; plant_month?: Record<string, number | null>;
   annual: Annual; comparison: (Annual & { id: ScenarioId; name: string })[];
   finance: { horizon_years: number; discount_rate: number };
   monthly_comparison: { baseline_bill_thb: number; selected_bill_thb: number; baseline_peak_kw: number; selected_peak_kw: number };

@@ -143,15 +143,24 @@ class ScenarioStore:
         finally:
             db.close()
 
-    def create(self, name, base, source):
+    def create(self, name, base, source, preset_id=None):
         config = validate_config({"schema_version": 3, "base_scenario": base, "inputs": asdict(source.inputs),
                                   "economics_mode": "corrected", "asset_sources": {"existing_rooftop": None, "added_rooftop": None},
                                   "asset_enabled": {"existing_rooftop": True, "added_rooftop": base in ("S1", "S2"), "battery": base in ("S2", "S3")},
                                   "building_export_limit_kw": None, "ground": GroundAsset().model_dump()})
+        reference = source_reference(source)
+        if preset_id is not None:
+            from .presets import definition, ground_defaults
+            preset = definition(preset_id)
+            if source.sha256 != preset["workbook_sha256"]:
+                raise ValueError("S4 requires its audited workbook source")
+            config["ground"] = ground_defaults()
+            config = validate_config(config)
+            reference["preset"] = preset
         ident = "custom-" + uuid4().hex
         with self.connection() as db:
             db.execute("INSERT INTO scenarios VALUES (?,?,1)", (ident, name))
-            db.execute("INSERT INTO revisions VALUES (?,1,?,?,?)", (ident, encode(config), encode(source_reference(source)), now()))
+            db.execute("INSERT INTO revisions VALUES (?,1,?,?,?)", (ident, encode(config), encode(reference), now()))
         return self.get(ident, source)
 
     def get(self, ident, source):

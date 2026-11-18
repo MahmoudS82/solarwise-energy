@@ -304,7 +304,50 @@ remain unchanged under building-only battery controls. Shared-meter caps and
 existing plant/credit accounting remain in the existing metered engine. FX is
 still display-only. No flexible-load shifting, ML or device command is added.
 
+## S4 source-controlled ground preset
+
+Expose `S4` / `Ground PV — 550 kWp` beside scenario creation templates; keep
+S0–S3 protected. Creating S4 uses the existing custom flow and the explicitly
+selected S0–S3 parent's rooftop/battery settings, adding only the ground asset.
+Save preset version/hash/provenance with each independent copy. Include a
+source-controlled, labelled monthly representative-day reconstruction from
+the old-system workbook basis, with exact 2019 input-energy reconciliation.
+The original plant attachment is absent: do not claim independently verified
+plant-table cells. Orientation and AC/clipping basis require explicit user
+confirmation/assumption, no silent direction or second loss/size factor.
+Unknown physical/financial prerequisites remain missing. Both saved meter modes,
+per-meter caps, incomplete money and Economics use existing flows. No 3D work.
+
+## Static shareable demo
+
+Build-time `VITE_DEMO_MODE=true` enables a read-only Vercel Hobby frontend with
+Python-exported Overview and Economics. Local API-backed behavior remains the
+default. Export independently reconciled S0–S3 and only explicitly selected,
+publication-approved, current calculated S4 copies; distinguish both meter modes.
+Do not publish a private database, raw workbook/upload, private name/evidence,
+credentials or QA scenario. Keep monthly/daily/hourly data, quality, units and
+source limitations; missing finance stays null. Precompute all comparison math
+in Python, download only the selected scenario/month on initial Overview load,
+and require one hash-verified export snapshot.
+
+Disable backend-only views/controls, provider queries and Live Loads in the demo;
+browser navigation must make no API, write, SSE or external provider calls.
+Use THB without live FX. Vercel builds only frontend/dist from checked-in approved
+JSON; hash routes need no catch-all rewrite. No external publishing is part of
+the preparation task. Local FastAPI/SQLite editing/simulation remains available.
+
+## Single-server deployment
+
+- FastAPI can serve the built React index and `/assets`
+  on the API origin. Provide a one-command local launch and a portable Docker
+  build without changing the protected engine or local SQLite schema. Preserve
+  API 404/405 errors; never publish workbook, database or environment files as
+  static content. Durable hosted saves require persistent storage. Hosting
+  account/card conditions are separate from application code; no automatic
+  external deployment or authentication is introduced.
+
 ## Deferred
+
 - Machine-learning forecasting.
 - Detailed thermal building simulation.
 - Future exchange-rate forecasting.

@@ -23,7 +23,35 @@ aligned and separate from a scenario's mutable draft or saved revision.
   production. Inverter power is an independent local cap and may be recalculated
   without fetching weather again. Saved input edits invalidate scenario results.
 
-## Provider decision and official references
+## Bundled S4 representative-day reconstruction
+
+`backend/app/presets/S4.json` and `S4-monthly-day.csv` are source-controlled
+inputs. The table stores **absolute 550 kWp plant interval kWh**, derived once
+from `PV_From_SheetFinal!B17:M40` Wh/kWp × 550/1000 under the user's explicit
+old-system profile reuse assumption. The original `PV power PLANT [KWh]` table
+was not supplied in this checkout; this is a labelled reconstruction, not a
+verified transcription. The supplied annual target matches exactly; independent
+plant-image monthly/cell reconciliation remains unavailable.
+
+For each 2019 +07:00 interval start repeat its month's hour, divide interval
+kWh by one hour and by **550** for `power_kw_per_kwp`. Do not size the absolute
+table again. All 8,760 timestamps pass the existing CSV validator; retain the raw
+CSV, source/manifest/table hashes and reconstruction quality flag. No filling,
+provider request, forecast or measured-output claim is involved.
+
+Orientation and AC/loss/clipping applicability are unresolved in the original
+source. No production record is attached until the user explicitly confirms
+or assumes them; status remains `user_confirmed_assumption_not_independently_verified`.
+Record source-reported 14% losses, never multiply by 0.86. Before-limit sources
+use the existing single local inverter cap; after-limit sources require the
+same supplied reference inverter and are not capped twice. Reject source-bound
+capacity/loss/design changes; S4's absolute energy input cannot be resized by
+an implicit second scaling. Land, export limits and financial prerequisites
+continue to use the existing incomplete-input behavior.
+
+See [S4 source audit and UI steps](s4-ground-preset.md).
+
+## PVGIS provider decision and official references
 
 Checked 2026-10-26 against the official [API documentation](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en),
 [production release page](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5_en),

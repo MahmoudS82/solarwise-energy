@@ -194,6 +194,11 @@ def hypothetical_production(request: HypotheticalProduction, source):
 
 def ground_power(ground: GroundAsset, production, source):
     meta = production["metadata"]
+    if meta.get("preset_id") == "S4":
+        if not isclose(ground.capacity_kwp, meta["reference_capacity_kwp"], rel_tol=0, abs_tol=1e-8):
+            raise ValueError("S4 is an absolute 550 kWp plant profile; resizing requires a new matching source, not another scaling")
+        if ground.loss_percent != meta["provenance"]["source_reported_loss_percent"]:
+            raise ValueError("S4 reported losses differ from source provenance; no second loss multiplier is applied")
     if meta["source_sha256"] != source.sha256:
         raise ValueError("Production source is aligned to a different load-source revision")
     if len(production["values"]) != len(source.hours) or meta["period_start"] != source.hours[0].timestamp.isoformat() or meta["period_end"] != source.hours[-1].timestamp.isoformat():

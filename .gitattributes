@@ -1,0 +1,4 @@
+# Keep source-controlled preset bytes stable across Windows/Linux checkouts.
+backend/app/presets/*.csv text eol=lf
+backend/app/presets/*.json text eol=lf
+frontend/demo-data/**/*.json text eol=lf
