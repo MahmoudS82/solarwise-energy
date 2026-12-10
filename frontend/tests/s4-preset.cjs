@@ -71,7 +71,7 @@ const path=require('node:path');
     await page.waitForFunction(()=>document.querySelector('[aria-label="Connection mode"]').value==='separate_export_meter');
     assert.equal(await page.getByLabel('Ground module count',{exact:true}).inputValue(),'1000');
     checks.push('Independent behind-meter copy reduces building imports; separate copy reopens unchanged with its own revision');
-    await page.getByRole('heading',{name:'Scenarios & EMS',exact:true}).scrollIntoViewIfNeeded();
+    await page.getByRole('heading',{name:'Scenarios',exact:true}).scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(dir,'s4-desktop.png')});
     await page.setViewportSize({width:390,height:844});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

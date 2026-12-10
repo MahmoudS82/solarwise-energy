@@ -1,6 +1,6 @@
 # Chamchuri Energy — baseline, PV scenarios and economics
 
-Milestones 2–3 provide the protected workbook baseline, read-only Overview and independently reproduced S0–S3 calculations. Milestone 4 adds persistent custom scenarios and ground PV. Milestone 5 adds PVGIS and Solar Explorer; milestone 6 adds Economics and shared FX display. Milestone 7 sequentially adds Load Analysis and fair battery EMS replay. Milestone 8A adds isolated, explicitly synthetic Live Loads. Its use and hardware follow-up are now deferred; the former Settings & Data page has been removed at user request. Custom scenarios now support deletion and explicit panel/capacity sizing. Original sources, scenario results, PVGIS/FX records and protected outputs are retained. No flexible-load shifting, ML or physical device commands are implemented.
+Milestones 2–3 provide the protected workbook baseline, read-only Overview and independently reproduced S0–S3 calculations. Milestone 4 adds persistent custom scenarios and ground PV. Milestone 5 adds PVGIS and Solar Explorer; milestone 6 adds Economics and shared FX display. Milestone 7A adds Load Analysis. On 2026-12-09, at the user's request, the Battery EMS comparison page (former milestone 7B) and the synthetic Live Loads demo (former milestone 8A) were removed from the application, API and tests; battery storage inside S2/S3 and custom scenarios is unchanged. The former Settings & Data page was removed earlier. Custom scenarios support deletion and explicit panel/capacity sizing. Original sources, scenario results, PVGIS/FX records and protected outputs are retained. No flexible-load shifting, ML or physical device commands are implemented.
 
 On 2026-10-26 the user confirmed that alternative tools are permitted and authorized Python/FastAPI and React/TypeScript. This is **user-confirmed authorization**, not a finding verified from the assignment screenshot.
 
@@ -17,6 +17,50 @@ Set-Location ..
 ```
 
 No activation, secrets or Excel installation is required. Python dependencies are pinned in `backend/requirements.txt`: openpyxl/NumPy for calculations, FastAPI/Uvicorn for local HTTP, Pydantic 2 for validation, httpx for PVGIS and API tests. No new Python dependency was needed for milestone 5. Frontend versions are pinned with `frontend/package-lock.json`; Leaflet 1.9.4 and its types provide the map. Existing development tools were updated to Vite 6.4.5 and Playwright 1.55.1 to resolve the concrete npm advisories encountered during installation (no browser download). Vite serves/builds React/TypeScript and proxies requests to Python; there is no separate Node calculation backend.
+
+## Deploy with one link
+
+### Option A (no credit card): Vercel Hobby
+
+The repository-root `vercel.json` already defines two Vercel Services in one
+project (React/Vite frontend + FastAPI backend) behind a single domain: `/api/*`
+goes to Python, everything else to the React app. Vercel Services is Beta and
+available on all plans, including the free Hobby plan.
+
+1. Push this repository to GitHub, including `data/raw/` (the workbook); never
+   commit `.env` or `data/local/`.
+2. On [vercel.com](https://vercel.com) sign in with GitHub → **Add New → Project**
+   → import the repository. Keep **Root Directory** as the repository root and
+   choose the **Services** framework preset if it is not detected automatically.
+3. Under **Environment Variables** add `CHAMCHURI_STORAGE_MODE` = `ephemeral`.
+   Without it, Overview/Economics/Load analysis work but Scenarios, Solar
+   explorer and currency conversion return "persistent storage required".
+4. **Deploy**, then share the `https://<project>.vercel.app` link.
+
+Limitations, shown in the UI as a "Temporary interactive deployment" notice:
+saved custom scenarios and PVGIS/FX caches live in SQLite under `/tmp` on one
+function instance. They can disappear, or be missing on another instance, at any
+time. Use custom scenarios for live demonstrations only. Protected S0–S3,
+Overview, Economics and Load analysis are recalculated from the workbook and
+are unaffected. The Hobby plan is for non-commercial use; functions time out
+after 300 s. The app has no authentication.
+
+### Option B: one Docker web service (Render or any Docker host)
+
+The root `Dockerfile` builds the React app and runs FastAPI, which serves the
+UI **and** every `/api` route from one origin; `render.yaml` describes that single
+web service. In [Render](https://render.com): **New → Blueprint** → connect the
+repository → approve `chamchuri-energy`; Render checks `/api/health`. If the
+Blueprint flow asks for a card, try **New → Web Service** → Docker → *Free*
+instance type instead, and add `CHAMCHURI_DISK` = `ephemeral` manually.
+
+Measured memory of the running server during local QA was about 110 MB (free
+plan: 512 MB). `CHAMCHURI_DISK=ephemeral` shows a visible notice that custom
+scenarios and caches reset when the free service restarts, sleeps (~15 min idle)
+or is redeployed; the first visit after sleep takes about a minute. For durable
+saves attach a persistent disk at `/app/data/local` and remove `CHAMCHURI_DISK`.
+Any other Docker host works the same way: build the root `Dockerfile`, expose
+`PORT` (default 8000), run one replica, health path `/api/health`.
 
 ## Vercel Services — full interactive frontend + FastAPI
 
@@ -40,7 +84,7 @@ service bindings**: the frontend is static browser code, and Python does not
 call it. PVGIS/Frankfurter remain external provider HTTP calls from Python.
 
 **Durable interactive hosting is still blocked by storage.** Existing SQLite
-cannot provide shared durable scenario/results/production/PVGIS/FX/EMS storage
+cannot provide shared durable scenario/results/production/PVGIS/FX storage
 on Vercel Functions. This change does not migrate any database or implement an
 external database adapter. Merely supplying `DATABASE_URL` does not enable one.
 
@@ -50,12 +94,12 @@ external database adapter. Merely supplying `DATABASE_URL` does not enable one.
 | `CHAMCHURI_STORAGE_MODE` | Set `ephemeral` **only for temporary interactive testing**, acknowledging data loss and per-instance isolation. Omit to block storage-dependent features explicitly. |
 | `VERCEL` | Injected by Vercel as `1`; do not set it for ordinary local use. |
 | `CHAMCHURI_WORKBOOK` | Leave unset. Backend defaults to its staged, hashed workbook. Remove any old Render/local path override. |
-| `CHAMCHURI_SCENARIO_DB`, `CHAMCHURI_DEMO_DB` | Leave unset on Vercel. These local paths cannot create durable storage; hosted scratch SQLite always uses the runtime temporary directory. |
+| `CHAMCHURI_SCENARIO_DB` | Leave unset on Vercel. These local paths cannot create durable storage; hosted scratch SQLite always uses the runtime temporary directory. |
 | `API_PROXY_TARGET`, `BACKEND_URL` | Not required. No production localhost proxy or browser service binding. |
 | `CHAMCHURI_FRONTEND_DIST` | Not required. The backend does not serve frontend files on Vercel. |
 
 Without the storage opt-in, baseline Overview/Load Analysis/protected Economics
-remain available; scenario/solar/EMS/FX routes return an explicit 503. With
+remain available; scenario/solar/FX routes return an explicit 503. With
 `ephemeral`, editing/importing/calculating/saving works **only on the current
 warm instance**. Another request can reach a different instance with no such
 record; restarts/redeploys can erase everything. A visible warning is always
@@ -93,9 +137,6 @@ Confirm both services are recognized in the build logs. Do not deploy a full
 interactive site as if durable saves were ready: choose external persistence
 first, or knowingly limit the deployment to temporary testing.
 
-Live Loads producer/start/stop/SSE return a clear **503** on Vercel; no local
-background task or pretend telemetry fallback is created. Local Live Loads is
-unchanged. A future shared telemetry service/producer needs separate work.
 Custom hourly API reads require `?date=YYYY-MM-DD` on Vercel; stored full-year
 results and monthly/annual summaries remain intact. Very large uploads still
 need an external-upload/chunking design; function request/time/storage limits
@@ -111,7 +152,7 @@ The shareable demo includes **Overview** and **Economics** with precomputed
 2019 S0–S3 results, scenario/date/hour selection and financial comparison guards.
 It is explicitly labelled **Demo — precomputed results**. It uses **THB only**;
 there is no live or historical FX conversion. Editing, saving, recalculation,
-PVGIS/location queries, Load Analysis, EMS replay and Live Loads remain in the
+PVGIS/location queries and Load Analysis remain in the
 local API-backed application. No backend, database or credentials are deployed.
 
 ### Export and preview
@@ -285,8 +326,7 @@ can be invoked with:
 Share the printed HTTPS URL. The computer, internet connection and both
 processes must remain running; stopping the tunnel invalidates its URL.
 [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-are temporary development previews, not permanent hosting, and do not support
-SSE (Live Loads streaming). The tunnel itself was not started as part of the
+are temporary development previews, not permanent hosting,. The tunnel itself was not started as part of the
 single-server verification. The app has no authentication: recipients can edit
 and delete shared custom scenarios. Share with trusted recipients only.
 
@@ -297,7 +337,7 @@ a non-root user. No separate frontend service, API proxy or CORS setup is needed
 For a Docker-capable host, point its build at the root Dockerfile. It must allow
 outbound HTTPS for PVGIS/FX. The default port is 8000; a host-provided `PORT`
 is honored. Health path: `/api/health`. Run **one** process/replica; local SQLite
-and the demo lifecycle are not designed for independent replicas.
+is not designed for independent replicas.
 
 With Docker installed, from the root:
 
@@ -309,7 +349,7 @@ docker run --rm --name chamchuri-energy -p 127.0.0.1:8000:8000 --mount source=ch
 
 The named volume starts empty; it does not automatically copy local saved
 scenarios or caches. Reuse the same volume to preserve new scenarios, PVGIS/FX
-sources, EMS archives and the separate demo DB across container replacement.
+sources and caches across container replacement.
 A newly created volume is initialized from the image's writable local directory.
 On a hosted service, configure an equivalent durable volume at `/app/data/local`.
 Without persistent storage, SQLite changes are lost when the instance is replaced.
@@ -394,7 +434,7 @@ the Python fixes, then refresh the frontend. No dependency/configuration change.
 
 ## S4 — Ground PV preset, 550 kWp
 
-S4 is a source-controlled template in **Scenarios & EMS**, not a fifth protected
+S4 is a source-controlled template in **Scenarios**, not a fifth protected
 workbook scenario. No upload, network call, database seed or migration is needed
 to discover it on a clean installation. New copies use the existing custom
 revision, simulation and Economics flows. Protected S0–S3 are unchanged.
@@ -409,7 +449,7 @@ the missing plant screenshot. No unseen cells or image finance were transcribed.
 
 After starting the application above:
 
-1. Open **Scenarios & EMS** (`/#scenarios`). Set **Scenario template** to
+1. Open **Scenarios** (`/#scenarios`). Set **Scenario template** to
    **S4 · Ground PV — 550 kWp**, choose **Copy baseline** S0/S1/S2/S3 and a new
    name, then **Create custom scenario**. Its rooftop/battery settings come from
    that parent. Custom copies use the existing corrected economics default;
@@ -463,67 +503,6 @@ The browser script requires the running single server and installed Chrome. It
 creates explicitly named QA copies with hypothetical completed physical inputs;
 use a separate `CHAMCHURI_SCENARIO_DB` for browser testing.
 
-## Live Loads — synthetic demo only (milestone 8A)
-
-Current direction: Live Loads use and hardware integration are deferred. The
-existing demo remains available, stopped unless explicitly started, and is not
-required for any analysis page. Continue in the scenario and analysis views.
-
-Use the same servers above; open **http://127.0.0.1:5173/#live**. Click
-**Start demo** deliberately, inspect streamed aggregate power/session coverage,
-then **Stop demo**. These buttons control a local synthetic producer, never a
-relay. It repeats 100/200/300/200 W at nominal one-second cadence; V/I/PF/counter
-and individual load measurements are not supplied. Values are not building
-measurements, modeled PV, forecasts or hardware telemetry. Navigating/reloading
-does not start it; it keeps running until explicit stop or backend shutdown.
-Restarting the backend retains readings/energy but **does not resume** generation.
-
-Default demo storage is **data/local/demo-telemetry.sqlite3**, isolated from
-scenarios/PVGIS/FX and all historical calculations. Optional process environment,
-before the backend run command (relative to repository root):
-
-```powershell
-$env:CHAMCHURI_DEMO_DB = 'data/local/demo-telemetry.sqlite3'
-```
-
-Run the documented single Uvicorn process; do not add `--workers`. No new
-dependencies or migration of saved scenarios/sources is needed. The SSE route
-uses the existing same-origin Vite HTTP proxy; no external service or key.
-
-API routes are `GET /api/live/demo/state`, `GET /api/live/demo/events` (SSE),
-and `POST /api/live/demo/start` / `POST /api/live/demo/stop`. Python's validated
-`DemoStore.receive` is the adapter boundary; no ESP32/hardware ingestion or
-switching endpoint is exposed. Server receipt time is authoritative. Integration
-uses trapezoids between consecutive valid instantaneous samples ≤5 s apart;
-gaps are excluded, never filled. Energy is labelled **covered session energy**,
-with coverage and gaps; no unobserved leading/trailing energy is assumed.
-Stale >5 s, disconnected >15 s or stopped means current power unavailable,
-not zero. The chart preserves gaps and last-known readings retain timestamps.
-
-Retention: at most 3,600 raw packets, 24 hours of packet age and 32 count-bounded
-session summaries; chart shows at most 120 points from the latest session.
-Summaries retain accumulated coverage after packet pruning. Old sessions are
-not a permanent archive. Pruning occurs on reads/writes/startup. Contract,
-measurement semantics and required hardware decisions for 8B:
-[live-device-contract.md](docs/live-device-contract.md).
-
-Focused checks from the repository root:
-
-```powershell
-Set-Location backend
-..\.venv\Scripts\python.exe -m unittest discover -s tests -p test_live.py -v
-Set-Location ../frontend
-npm.cmd run build
-$env:OVERVIEW_URL = 'http://127.0.0.1:5173'
-node tests/live-loads.cjs
-```
-
-Browser checks need the running servers and installed Chrome. Their requests
-start/stop an explicitly synthetic source; stale/missing/relay/error fixtures
-are labelled test fixtures. Generated artifacts are ignored in `test-results/`.
-Use port 4173 instead when testing `npm.cmd run preview`. Full Python/regression
-commands remain below. Recorded results: [milestone-8a-results.md](docs/milestone-8a-results.md).
-
 ## Delete custom scenarios and size PV
 
 Open **http://127.0.0.1:5173/#scenarios** using the same servers. Settings & Data
@@ -533,8 +512,7 @@ Its historical milestone report is marked withdrawn.
 Select a custom scenario and choose **Delete custom scenario**. The confirmation
 names the saved scenario/revision and explains that all its revisions/results
 and unsaved draft are removed. **Cancel deletion** changes nothing. Protected
-S0–S3 cannot be deleted. Shared production/PVGIS/FX records and independent EMS
-comparison archives are kept; an archive whose source was deleted is historical.
+S0–S3 cannot be deleted. Shared production/PVGIS/FX records are kept.
 The API is `DELETE /api/scenarios/{id}` with JSON `expected_revision`; stale
 revision is 409, protected is 403, missing is 404. This feature does not delete
 any saved scenario automatically during installation/startup.
@@ -598,111 +576,13 @@ From `backend/`: `..\.venv\Scripts\python.exe -m unittest discover -s tests -p t
 With local preview running, from `frontend/`: `node tests/load-analysis.cjs`.
 The sequential 7A gate is recorded in `docs/milestone-7-results.md`.
 
-## Battery EMS comparison (milestone 7B)
-
-Open **http://127.0.0.1:5173/#ems** using the same local backend/frontend setup.
-No new dependency or provider request is needed. This view runs and saves two
-**in-sample retrospective rule replays**, independent of hardware controls.
-
-1. In Scenarios & EMS, create/save a corrected custom source with the desired
-   enabled equipment, PV source, meter topology/caps, tariff and finance. Native
-   scenario calculation is optional: EMS freezes the saved inputs and calculates
-   its own results. Legacy/protected modes require an explicit corrected copy;
-   no source is silently changed. A ground plant must have complete design/source
-   inputs before it can participate.
-2. In Battery EMS, choose that source. Review **Common initial battery energy**:
-   the visible suggestion comes from its saved off-peak charge target, not future
-   demand. Both controls must start with this exact value and end at it (1e-6 kWh).
-3. Before = saved simple TOU threshold/charging rules. After = explicit **On-peak
-   import target**, with either off-peak target-SOC charging or PV-surplus-only.
-   The 500-kW preset is an illustrative user-editable control input, not a fitted
-   or approved optimum. Grid charging cannot exceed the saved shared permission.
-   In grid mode the off-peak branch charges only toward that SOC target; outside
-   it, surplus PV may charge up to capacity. PV-only permits no grid charging.
-4. Click **Run & save comparison**. Inputs and full annual result identities are
-   persisted separately from the source scenario. No independent initial-SOC
-   solve, forced final top-up or terminal credit is added. Failed terminal
-   conditions are flagged with fair savings unavailable; diagnostic bills remain.
-5. Inspect monthly billing peaks/charges, annual costs, grid imports, AC charging/
-   discharging, losses and both AC/cell-side throughput. Choose a day for before/
-   after import and boundary-SOC profiles. Exceedances refer to the on-peak target;
-   the grid still serves that load. Power/energy limitation counts may overlap.
-6. Reopen saved comparisons after restart/reload. Draft edits do not rewrite a
-   result. Source revision/engine/source changes mark older comparisons historical;
-   use **Reopen current source inputs** before running a new comparison.
-
-All load/PV availability, capacities/enabled assets, connection/export limits,
-tariff and financial assumptions are identical between each pair. The shared FX
-selector formats both result columns from original THB without rerunning control.
-Separate-meter plant exports/revenue remain unchanged; shared-meter accounting
-continues through the existing metered engine. Missing money stays unavailable.
-
-Do not expect every target to save money. In the documented S2-equipment example
-with a 200-kWh common start/end, the 500-kW rule reduced exceedance hours but
-**increased** the annual bill by 11,483.17 THB. A 10,000-kW target increased it by
-72,024.28 THB; negative savings remain visible. The TOU replay's common start can
-differ from the protected workbook minimum start, so its bill is not relabelled
-as the protected S2 result. Full assumptions and observed values are in
-[milestone-7-results.md](docs/milestone-7-results.md).
-
-Read-only inspection and explicit simulation routes:
-
-| Route | Purpose |
-| --- | --- |
-| `GET /api/ems/options` | Custom source identities and saved comparison index |
-| `GET /api/ems/source/{id}` | Saved revision, equipment bounds and visible initial-energy suggestion |
-| `POST /api/ems` | Run both rules with `{name, scenario_id, expected_revision, settings}` and save immutable comparison |
-| `GET /api/ems/{id}?day=2019-02-11` | Reopen archive and inspect a day; full annual hashes remain unchanged |
-
-Example `settings` (all settings explicit; corrected custom source required):
-
-```json
-{
-  "initial_energy_kwh": 200,
-  "terminal_condition": "return_to_common_initial",
-  "peak_target_kw": 500,
-  "charge_rule": "offpeak_grid_then_surplus",
-  "grid_charge_target_soc": 1,
-  "parameter_basis": "in_sample_retrospective"
-}
-```
-
-From `backend/`, run the focused tests or full suite:
-
-```powershell
-..\.venv\Scripts\python.exe -m unittest discover -s tests -p test_ems.py
-..\.venv\Scripts\python.exe -m unittest discover -s tests
-..\.venv\Scripts\python.exe -m app.reconcile --output ../data/processed/reconciliation.json
-```
-
-With the backend running, from `frontend/` build and start preview:
-
-```powershell
-npm.cmd run build
-npm.cmd run preview
-```
-
-In another terminal from `frontend/`:
-
-```powershell
-$env:OVERVIEW_URL = 'http://127.0.0.1:4173'
-node tests/load-analysis.cjs
-node tests/ems.cjs
-```
-
-Use a QA database as described below: the EMS browser test creates named test
-scenarios/comparisons. Browser binaries are not downloaded; installed Chrome is
-used. Regression commands for Overview/scenarios/Solar/Economics remain below.
-Archive storage is in `ems_comparisons` in `CHAMCHURI_SCENARIO_DB`; back up the
-whole database with the backend stopped. No source scenario/result is replaced.
-
 ## Economics and shared currency display
 
 Open **http://127.0.0.1:5173/#economics** after starting the same backend and
 frontend commands above. No new dependency installation or API key is needed.
 Use **Comparison baseline** and **Selected scenario** for S0–S3 or saved customs.
 Customs need current calculated results; stale/uncalculated selections link back
-to Scenarios & EMS. The page shows revision/snapshot, full year, source status,
+to Scenarios. The page shows revision/snapshot, full year, source status,
 economics mode and battery initial/final boundary.
 
 Building energy/demand/service/Ft/VAT charges, total export credit, attributed
@@ -898,7 +778,7 @@ An unavailable map shows a message; coordinate inputs still work. The optional
 public `VITE_MAP_TILE_URL` is a build-time setting; rebuild after changing it
 and retain appropriate attribution. No PVGIS request is sent from the browser.
 
-1. Create a custom scenario in **Scenarios & EMS** first.
+1. Create a custom scenario in **Scenarios** first.
 2. In **Solar Explorer**, select which location the map edits (A or B), then
    click the map or enter coordinates and an explicit fixed site UTC offset.
    The original approximate project coordinates remain visible and protected.
@@ -915,7 +795,7 @@ and retain appropriate attribution. No PVGIS request is sent from the browser.
    saved scenario**. This saves a new revision and makes results stale. Rooftop
    capacity follows the attached design. Ground enablement, module count/layout,
    meter limits, costs and sale terms require explicit review in the editor.
-7. Open **Scenarios & EMS**, reopen that scenario and **Recalculate saved
+7. Open **Scenarios**, reopen that scenario and **Recalculate saved
    scenario**. Saved design edits invalidate results; source-dependent changes
    require matching fetched production. Draft Explorer changes do not mutate
    an existing saved scenario until explicit attachment.
@@ -1065,8 +945,6 @@ backend/app/custom_economics.py                # cyclic battery boundary and ful
 backend/app/economics.py                       # read-only result projections, ledgers and comparison guards
 backend/app/fx.py                              # persistent FX snapshots, cross rates and failure policy
 backend/app/load_analysis.py                   # source ranges/floors, duration energy, quality and AC literals
-backend/app/ems.py                             # fixed-boundary rule replay and immutable comparison archive
-backend/app/live.py                            # isolated demo contract, receiver, SQLite, energy and SSE
 backend/tests/test_baseline.py                 # physical/financial/integration tests
 backend/tests/test_api.py                      # transport, scenario and accounting tests
 backend/tests/test_scenarios.py                # persistence/restart/revisions/isolation
@@ -1075,8 +953,6 @@ backend/tests/test_ground.py                   # meter physics, imports, money a
 backend/tests/test_solar.py                    # synthetic provider contract, cache, failures, attachment/finance
 backend/tests/test_economics_fx.py              # synthetic FX contracts, projection/accounting/invariance tests
 backend/tests/test_load_analysis.py             # 7A aggregation, filters, duration, AC and quality gate
-backend/tests/test_ems.py                       # 7B physics, fairness, limits, meters and persistence
-backend/tests/test_live.py                      # demo ordering, gaps, integration, restart and domain isolation
 backend/requirements.txt                       # installable pinned direct dependencies
 backend/pyproject.toml                         # project/dependency metadata
 docs/source-audit.md                           # exact workbook references and source limits
@@ -1088,11 +964,8 @@ docs/milestone-3-results.md                    # API/UI verification and remaini
 docs/milestone-4-results.md                    # sequential 4A/4B completion and verification
 frontend/src/                                  # typed React Overview and CSS/SVG presentation
 frontend/tests/overview.cjs                    # browser checks against local API
-frontend/src/LiveLoads.tsx                      # synthetic telemetry view and deliberate demo lifecycle
 frontend/src/RooftopControls.tsx                # independent rooftop capacity/panel sizing forms
 frontend/tests/scenario-management.cjs          # panel/recalculate/delete flows with own QA scenarios
-frontend/tests/live-loads.cjs                   # actual demo/SSE flow and labelled failure/quality fixtures
-docs/live-device-contract.md                   # versioned telemetry and required 8B hardware decisions
 docs/milestone-8a-results.md                    # implemented behavior, verification and remaining limits
 frontend/src/ScenarioView.tsx                  # saved scenario editor and custom results
 frontend/src/GroundControls.tsx                # design, sources, connection and price controls
@@ -1100,7 +973,6 @@ frontend/src/SolarExplorer.tsx                 # map, shared design comparison, 
 frontend/src/EconomicsView.tsx                 # dedicated ledgers, investment, statuses and cash flows
 frontend/src/Currency.tsx                      # shared snapshot/selector and display-only money formatter
 frontend/src/LoadAnalysis.tsx                  # dedicated load analysis and supported AC summaries
-frontend/src/EMSComparison.tsx                 # source/settings, archived rule comparisons and diagnostics
 ```
 
 Flow: immutable workbook literals and audited links → retained hourly load/quality flags + PV tables + input dataclasses → independent Python profiles/dispatch → monthly energy and demand charges → annual bill savings/cash flows/financial metrics → comparison-only reader of cached targets → JSON reconciliation report.
@@ -1130,18 +1002,9 @@ The current Overview supports one simulation day, S0–S3, selected-hour flows,
 day energy, full-month bill and full-year comparison. The requested Overview
 source/quality/baseline detail panel is removed; original flags and assumptions
 remain in Python/API/saved records, and the detailed quality view is in Load Analysis.
-Live Loads (optional synthetic demo), Load Analysis, Battery EMS,
-Scenarios & EMS, Solar Explorer and Economics are implemented alongside Overview.
-Hardware integration remains deferred. Built-in scenarios stay read-only. Custom saved
+Load Analysis, Scenarios, Solar Explorer and Economics are implemented alongside
+Overview. Battery EMS comparison and Live Loads were removed at the user's request. Built-in scenarios stay read-only. Custom saved
 scenarios and both ground connection modes live only in the dedicated editor.
 
-Live Loads/8B is deferred at the user's request; the existing demo remains
-available and does not start automatically. Before any future 8B, specify
-actual prototype measurements, sensor/meter and
-electrical scope, transport/identity/authentication, clocks/boot/retransmission,
-counter semantics and retention. If switching is authorized, obtain verified
-GPIO/polarity, relay/load ratings, safe states and acknowledgement/interlock
-requirements before implementing it. See the hardware-decision checklist in
-`docs/live-device-contract.md`. No demo assumption is a hardware specification.
-Held-out EMS validation, verified tariffs/15-minute data and actual ground design,
+Verified tariffs/15-minute data and actual ground design,
 shading/sale/connection evidence remain separate unresolved analysis work.

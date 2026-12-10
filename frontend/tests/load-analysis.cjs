@@ -6,7 +6,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await page.getByTestId('load-energy').waitFor();const original=await page.request.get(url+'/api/load-analysis').then(r=>r.json());
  assert.equal(overviewRequests.length,0,'Opening another page must not request hidden Overview data');
  assert(Math.abs(original.summary.energy_kwh-2183946.150447156)<1e-6);assert.equal(original.duration_curve.steps.length,8760);
- assert((await page.getByTestId('load-energy').innerText()).includes('2,183,946.2'));checks.push('Full-year source energy, loading, duration curve and monthly/AC summaries');
+ assert((await page.getByTestId('load-energy').innerText()).includes('2,183,946'));checks.push('Full-year source energy, loading, duration curve and monthly/AC summaries');
  await page.unroute('**/api/load-analysis?*');
  for(let f=2;f<=7;f++)await page.getByLabel(`Load floor ${f}`,{exact:true}).uncheck();
  await page.getByLabel('Load floor 3',{exact:true}).check();
@@ -14,8 +14,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await page.getByLabel('Load profile date',{exact:true}).fill('2019-02-11');
  const filtered=await page.request.get(url+'/api/load-analysis?start=2019-02-10&end=2019-02-12&floors=1,3&day=2019-02-11').then(r=>r.json());
  await page.getByText('2019-02-10 → 2019-02-12 inclusive · Floors 1, 3 · 72 hours',{exact:false}).waitFor();
- assert((await page.getByTestId('load-energy').innerText()).includes(filtered.summary.energy_kwh.toLocaleString('en-US',{maximumFractionDigits:1})));
- await page.getByRole('heading',{name:'Coincident versus individual peaks',exact:true}).waitFor();assert.equal(await page.locator('.quality-definitions>div').count(),4);
+ assert((await page.getByTestId('load-energy').innerText()).includes(filtered.summary.energy_kwh.toLocaleString('en-US',{maximumFractionDigits:0})));
+ await page.getByRole('heading',{name:'Monthly energy use',exact:true}).waitFor();assert((await page.locator('.load-quality').innerText()).includes('original 2019 readings'));assert.equal(await page.locator('.load-workspace table').count(),0);
  checks.push('Date/floor/day filters use real Python results; peak distinction and source flags visible');
  const dir=path.join(__dirname,'../test-results');fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'load-desktop.png'),fullPage:true});
  await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:path.join(dir,'load-mobile.png'),fullPage:true});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(dir,'load-mobile-viewport.png')});

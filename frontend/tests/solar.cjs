@@ -62,7 +62,7 @@ const path = require('node:path');
     assert.deepEqual(attached.source,item.source);
     await page.getByText(/Source attached in a new saved revision/).waitFor();
     results.push('Draft design stale guard; immutable source save and scenario attachment');
-    await page.getByRole('link',{name:'Open Scenarios & EMS to review and recalculate →',exact:true}).click();
+    await page.getByRole('link',{name:'Open Scenarios to review and recalculate →',exact:true}).click();
     await page.getByRole('button').filter({hasText:name}).click();
     const calcPromise=page.waitForResponse(r=>r.url().endsWith('/calculate'));
     await page.getByRole('button',{name:'Recalculate saved scenario',exact:true}).click();

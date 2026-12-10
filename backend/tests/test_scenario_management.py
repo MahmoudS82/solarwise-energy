@@ -10,7 +10,6 @@ import httpx
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.ems import CreateComparison, EMSSettings, EMSStore
 from app.main import create_app
 from app.metered import calculate_metered
 from app.pv_assets import GroundAsset, HypotheticalProduction, ProductionDesign
@@ -43,15 +42,11 @@ class ScenarioManagementTests(unittest.TestCase):
         self.store.calculate(self.item['id'],1,self.source)
         self.store.save(self.item['id'],'Changed',1,self.item['config'],self.source)
         self.store.calculate(self.item['id'],2,self.source)
-        archive=EMSStore(self.store)
-        comparison=archive.create(CreateComparison(name='Independent archive',scenario_id=self.item['id'],expected_revision=2,settings=EMSSettings()),self.source)
         original=encode(self.store.get(other['id'],self.source));prod=encode(self.store.production(production['id']))
         deleted=self.store.delete(self.item['id'],2)
         self.assertEqual(deleted['deleted_revisions'],2);self.assertEqual(deleted['deleted_results'],2)
         self.assertEqual(encode(self.store.get(other['id'],self.source)),original)
         self.assertEqual(encode(self.store.production(production['id'])),prod)
-        self.assertTrue(archive.get(comparison['id'],self.source)['stale'])
-        self.assertEqual(archive.get(comparison['id'],self.source)['result_hash'],comparison['result_hash'])
         reopened=ScenarioStore(self.path)
         with self.assertRaises(ScenarioNotFound):reopened.get(self.item['id'],self.source)
         with reopened.connection() as db:

@@ -1,0 +1,19 @@
+# Render Blueprint: one web service, one public URL.
+# The Docker image builds the React app and serves it from FastAPI together
+# with every /api route, so the frontend and backend share a single origin.
+services:
+  - type: web
+    name: chamchuri-energy
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Free web services have no persistent disk. This shows a visible
+      # "saved scenarios reset on restart" notice instead of implying
+      # durable saves. Remove it only after attaching a persistent disk
+      # mounted at /app/data/local (paid plan).
+      - key: CHAMCHURI_DISK
+        value: ephemeral

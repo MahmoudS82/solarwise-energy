@@ -69,7 +69,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await page.getByRole('button',{name:'Delete custom scenario',exact:true}).click();
   await page.locator('.scenario-delete').screenshot({path:path.join(dir,'scenario-delete-desktop.png')});
   await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('.scenario-delete').screenshot({path:path.join(dir,'scenario-delete-mobile.png')});
-  await page.getByRole('button',{name:'Confirm deletion',exact:true}).click();await page.getByText('Custom scenario deleted. Shared sources and independent EMS archives were retained.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Confirm deletion',exact:true}).click();await page.getByText('Custom scenario deleted. Shared sources were retained.',{exact:true}).waitFor();
   assert.equal((await page.request.get(url+'/api/scenarios/'+ownID)).status(),404);assert.equal(await page.locator('.custom-results').count(),0);
   assert.deepEqual(await get('/api/scenarios/'+otherID),originalOther);assert.deepEqual(await get('/api/scenarios/production/sources'),sourcesBefore);
   await page.reload();assert(!(await get('/api/scenarios')).some(x=>x.id===ownID));

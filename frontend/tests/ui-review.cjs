@@ -21,12 +21,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   for(const text of ['Source, data quality & baseline assumptions','Rates by Frankfurter','FX snapshot provenance','Current-rate display conversion; not historical accounting or a future FX forecast.'])assert(!body.includes(text),text+' should be removed');
   assert.equal(await page.locator('.source-panel,.fx-provenance').count(),0);
   assert.equal(await page.getByRole('heading',{name:'Annual scenario comparison',exact:true}).count(),1);
-  assert.equal(await page.getByRole('navigation').getByRole('link').count(),7);
+  assert.equal(await page.getByRole('navigation').getByRole('link').count(),5);
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(dir,'clean-overview-desktop.png'),fullPage:true});await page.screenshot({path:path.join(dir,'clean-overview-desktop-viewport.png')});
   checks.push('Requested source/FX blocks removed in EGP; selector, building bill, navigation and core Overview retained');
   await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert(await page.locator('#overview .stat strong').evaluateAll(values=>values.every(v=>v.scrollWidth<=v.clientWidth+1)),'Mobile stat text must fit its card');
-  for(const name of ['Overview','Solar explorer','Economics','Load analysis','Battery EMS','Live loads','Scenarios & EMS'])assert.equal(await page.getByRole('navigation').getByRole('link',{name,exact:true}).count(),1);
+  for(const name of ['Overview','Solar explorer','Economics','Load analysis','Scenarios'])assert.equal(await page.getByRole('navigation').getByRole('link',{name,exact:true}).count(),1);
   await page.screenshot({path:path.join(dir,'clean-overview-mobile.png'),fullPage:true});await page.screenshot({path:path.join(dir,'clean-overview-mobile-viewport.png')});
   checks.push('Desktop/mobile inspected; compact FX header, accessible icon navigation and no horizontal overflow at 390px');
   await page.getByRole('link',{name:'Load analysis',exact:true}).click();await page.getByTestId('load-energy').waitFor();

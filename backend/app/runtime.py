@@ -14,7 +14,11 @@ class Runtime:
     def __init__(self):
         self.serverless = os.environ.get("VERCEL") == "1"
         self.instance_id = uuid4().hex if self.serverless else None
-        self.storage_mode = os.environ.get("CHAMCHURI_STORAGE_MODE", "unconfigured") if self.serverless else "local_sqlite"
+        # A single container whose disk is reset on restart/redeploy (e.g. a free
+        # web-service plan). Everything works, but saves are not durable.
+        self.container_disk = not self.serverless and os.environ.get("CHAMCHURI_DISK", "persistent") == "ephemeral"
+        self.storage_mode = (os.environ.get("CHAMCHURI_STORAGE_MODE", "unconfigured") if self.serverless else
+                             "container_ephemeral_sqlite" if self.container_disk else "local_sqlite")
         if self.serverless and self.storage_mode not in ("unconfigured", "ephemeral"):
             raise ValueError("Vercel currently supports only explicit ephemeral SQLite testing. External durable storage needs an adapter; a DATABASE_URL alone is not supported.")
 
@@ -25,24 +29,22 @@ class Runtime:
         return Path(os.environ.get("CHAMCHURI_SCENARIO_DB", "data/local/scenarios.sqlite3"))
 
     def snapshot(self):
-        return {"hosting": "vercel_functions" if self.serverless else "local",
+        return {"hosting": "vercel_functions" if self.serverless else "container" if self.container_disk else "local",
                 "storage_mode": self.storage_mode,
-                "durable_shared_storage": False if self.serverless else None,
+                "durable_shared_storage": False if self.serverless or self.container_disk else None,
                 "instance_id": self.instance_id,
                 "interactive_storage_enabled": not self.serverless or self.storage_mode == "ephemeral",
-                "live_demo_available": not self.serverless,
-                "message": ("Temporary storage on this server instance only. Saved scenarios, calculations, imported production, PVGIS/FX caches and EMS archives can disappear or be unavailable on another instance. External shared storage is required for reliable saves."
+                "message": ("Temporary storage on this server instance only. Saved scenarios, calculations, imported production and PVGIS/FX caches can disappear or be unavailable on another instance. External shared storage is required for reliable saves."
                             if self.serverless and self.storage_mode == "ephemeral" else
-                            "Persistent storage is not configured. Scenario, production, EMS and FX operations are unavailable. Set CHAMCHURI_STORAGE_MODE=ephemeral only to test temporary interactive calculations; this does not enable durable saves."
-                            if self.serverless else "Local SQLite persistence; preserve and back up its files.")}
+                            "Persistent storage is not configured. Scenario, production, solar and FX operations are unavailable. Set CHAMCHURI_STORAGE_MODE=ephemeral only to test temporary interactive calculations; this does not enable durable saves."
+                            if self.serverless else
+                            "Single hosted server with a temporary disk. Custom scenarios, imported production and PVGIS/FX caches are kept while the server runs, but are reset when it restarts, sleeps or is redeployed. Protected S0–S3 results are recalculated from the original workbook on every start."
+                            if self.container_disk else "Local SQLite persistence; preserve and back up its files.")}
 
     def blocked(self, path, method):
         if not self.serverless:
             return None
-        if path == "/api/live" or path.startswith("/api/live/"):
-            return JSONResponse(status_code=503, content={"detail": {
-                "code": "live_runtime_unsupported", "message": "Live Loads requires a persistent producer and shared telemetry service. Local demo tasks and SSE are disabled on Vercel; no hardware or replacement data is started."}})
-        storage_path = any(path == prefix or path.startswith(prefix+"/") for prefix in ("/api/scenarios", "/api/solar", "/api/ems", "/api/fx"))
+        storage_path = any(path == prefix or path.startswith(prefix+"/") for prefix in ("/api/scenarios", "/api/solar", "/api/fx"))
         if self.storage_mode != "ephemeral" and (storage_path or method in ("POST", "PUT", "PATCH", "DELETE")):
             return JSONResponse(status_code=503, content={"detail": {
                 "code": "persistent_storage_required", "message": self.snapshot()["message"]}})

@@ -19,6 +19,6 @@ export default function RuntimeNotice(){
   if(DEMO_MODE)return null;
   if(failed)return <div className="notice warning" role="status">Storage status unavailable. Durable saves have not been confirmed. <button className="text-button" onClick={()=>setRetry(x=>x+1)}>Retry storage status</button></div>;
   if(!runtime)return <div className="notice loading" role="status">Checking server storage status…</div>;
-  if(runtime.hosting!=='vercel_functions')return null;
-  return <div className="notice warning" role="status" data-testid="hosting-storage-notice"><strong>{runtime.interactive_storage_enabled?'Temporary interactive deployment — saves are not durable':'Persistent storage required'}</strong><p>{runtime.message}</p><p>Live Loads is unavailable on this host. Historical analysis and simulation results are not physical device controls.</p></div>;
+  if(runtime.hosting==='local')return null;
+  return <div className="notice warning" role="status" data-testid="hosting-storage-notice"><strong>{runtime.hosting==='container'?'Hosted demo server — saved scenarios reset on restart':runtime.interactive_storage_enabled?'Temporary interactive deployment — saves are not durable':'Persistent storage required'}</strong><p>{runtime.message}</p></div>;
 }

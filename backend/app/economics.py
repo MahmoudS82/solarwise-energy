@@ -44,7 +44,7 @@ def project(ident, source, model, store):
         identity.update(read_only=False, snapshot_hash=sha256(encode(item['config']).encode()).hexdigest())
         if item['stale']:
             return {'identity':identity,'status':'stale' if item['last_result'] else 'empty','result':None,
-                    'message':'Saved results are stale; reopen and recalculate in Scenarios & EMS' if item['last_result'] else 'No calculated result. Recalculate in Scenarios & EMS',
+                    'message':'Saved results are stale; reopen and recalculate in Scenarios' if item['last_result'] else 'No calculated result. Recalculate in Scenarios',
                     'source_status':'source_mismatch' if item['source_mismatch'] else 'saved source; no current calculation'}
         result = item['last_result']['summary']
         config = item['config']['inputs']

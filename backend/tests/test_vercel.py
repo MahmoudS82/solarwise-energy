@@ -93,24 +93,17 @@ class VercelTests(unittest.TestCase):
             with TestClient(self.app()) as client:
                 self.assertEqual(client.get(url).status_code, 404)
 
-    def test_storage_requires_opt_in_and_live_never_starts(self):
+    def test_storage_requires_opt_in(self):
         with patch.dict(os.environ, {"CHAMCHURI_STORAGE_MODE": "unconfigured"}):
             app = self.app()
             with TestClient(app) as client:
                 self.assertEqual(client.get("/api/health").status_code, 200)
                 self.assertEqual(client.get("/api/economics?scenario=S1&baseline=S0").status_code, 200)
-                for path in ("/api/scenarios", "/api/solar/options", "/api/ems/options", "/api/fx/display?currency=EGP"):
+                for path in ("/api/scenarios", "/api/solar/options", "/api/fx/display?currency=EGP"):
                     response = client.get(path)
                     self.assertEqual(response.status_code, 503)
                     self.assertEqual(response.json()["detail"]["code"], "persistent_storage_required")
                 self.assertEqual(client.post("/api/scenarios", json={"name": "Blocked", "base_scenario": "S0"}).status_code, 503)
-        app = self.app()
-        self.assertFalse(hasattr(app.state, "demo_service"))
-        with TestClient(app) as client:
-            for method, path in (("GET", "state"), ("GET", "events"), ("POST", "start"), ("POST", "stop")):
-                response = client.request(method, "/api/live/demo/"+path)
-                self.assertEqual(response.status_code, 503)
-                self.assertEqual(response.json()["detail"]["code"], "live_runtime_unsupported")
 
     def test_scratch_paths_and_no_fake_external_database_mode(self):
         with patch.dict(os.environ, {"CHAMCHURI_SCENARIO_DB": "/read-only/deployment.sqlite3"}):

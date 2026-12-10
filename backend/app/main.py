@@ -20,8 +20,7 @@ from .runtime import Runtime, WORKBOOK
 
 ROOT = Path(__file__).resolve().parents[2]
 
-def create_app(workbook_path: Path | None = None, *, source_loader=import_workbook, db_path: Path | None = None,
-               demo_db_path: Path | None = None) -> FastAPI:
+def create_app(workbook_path: Path | None = None, *, source_loader=import_workbook, db_path: Path | None = None) -> FastAPI:
     runtime = Runtime()
     default_source = Path(__file__).resolve().parents[1] / "source-data" / WORKBOOK if runtime.serverless else Path("data/raw") / WORKBOOK
     configured = workbook_path or Path(os.environ.get("CHAMCHURI_WORKBOOK", str(default_source)))
@@ -47,13 +46,7 @@ def create_app(workbook_path: Path | None = None, *, source_loader=import_workbo
     @asynccontextmanager
     async def lifespan(app):
         initialize_baseline(app)
-        if not runtime.serverless:
-            app.state.demo_service.store.interrupt()
-        try:
-            yield
-        finally:
-            if not runtime.serverless:
-                await app.state.demo_service.stop(reason="backend_shutdown")
+        yield
 
     app = FastAPI(title="Chamchuri Energy", version="0.3.0", lifespan=lifespan)
     app.state.model = app.state.source = None
@@ -118,17 +111,7 @@ def create_app(workbook_path: Path | None = None, *, source_loader=import_workbo
     app.include_router(make_economics_router(ready, store, app.state.fx_service))
     from .load_analysis import make_load_router
     app.include_router(make_load_router(ready))
-    from .ems import make_ems_router
-    app.include_router(make_ems_router(ready,store))
     if not runtime.serverless:
-        from .live import DemoStore, DemoService, make_live_router
-        demo_database = demo_db_path or (database.with_name(database.stem + "-demo.sqlite3") if db_path else
-                                      Path(os.environ.get("CHAMCHURI_DEMO_DB", "data/local/demo-telemetry.sqlite3")))
-        demo_database = demo_database if demo_database.is_absolute() else ROOT / demo_database
-        if demo_database.resolve() == database.resolve():
-            raise ValueError("Demo telemetry requires a separate database from scenarios/PVGIS/FX")
-        app.state.demo_service = DemoService(DemoStore(demo_database))
-        app.include_router(make_live_router(app.state.demo_service))
         from .web import mount_frontend
         mount_frontend(app, ROOT)
     return app

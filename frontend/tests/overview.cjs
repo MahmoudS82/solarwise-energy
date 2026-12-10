@@ -51,7 +51,7 @@ const path = require('node:path');
     await page.screenshot({ path: path.join(__dirname, '../test-results/overview-desktop.png'), fullPage: true });
     results.push('Requested source panel removed; all 24 hourly floor flags and original SHA remain in the Python API');
     await page.setViewportSize({ width: 390, height: 844 });
-    for(const name of ['Overview','Solar explorer','Economics','Load analysis','Battery EMS','Live loads','Scenarios & EMS'])assert.equal(await page.getByRole('navigation').getByRole('link',{name,exact:true}).count(),1);
+    for(const name of ['Overview','Solar explorer','Economics','Load analysis','Scenarios'])assert.equal(await page.getByRole('navigation').getByRole('link',{name,exact:true}).count(),1);
     await page.screenshot({ path: path.join(__dirname, '../test-results/overview-mobile.png'), fullPage: true });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     results.push('390px mobile layout has no horizontal page overflow');

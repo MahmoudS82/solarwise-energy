@@ -194,7 +194,7 @@ class ScenarioStore:
         return items
 
     def delete(self, ident, expected_revision):
-        """Remove this custom scenario only; immutable shared sources/EMS archives survive."""
+        """Remove this custom scenario only; immutable shared sources survive."""
         if ident in BUILTINS:
             raise PermissionError("Built-in S0–S3 scenarios cannot be deleted")
         with self.connection() as db:

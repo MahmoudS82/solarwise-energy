@@ -18,5 +18,6 @@ COPY data/raw/ data/raw/
 COPY --from=frontend /build/frontend/dist/ frontend/dist/
 USER appuser
 EXPOSE 8000
-# One process owns the demo lifecycle and SQLite; no multiple workers.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.environ.get('PORT','8000'))"
+# One process owns the SQLite database; do not add workers or replicas.
 CMD ["sh", "-c", "exec python -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port \"${PORT:-8000}\""]

@@ -81,7 +81,7 @@ Inspect the workbook before assuming its structure or calculations.
   demand, tariff, or currency.
 - Show source, dataset period, and assumptions.
 
-### Scenarios and EMS
+### Scenarios
 - Custom ground-plant scenarios have a clearly labelled **Connection mode**
   selector: **Behind the building meter** or **Separate export meter**.
   Both are simulation options, not evidence of approved connections/tariffs.
@@ -128,40 +128,14 @@ Inspect the workbook before assuming its structure or calculations.
   omit the verbose provider/date/rate/raw-provenance header at the user's request.
 - Save the exchange rate used in exported results.
 
-### Live Loads
-- Clearly distinguish hardware, demo, and replay modes.
-- ESP32 connection status and last reading time.
-- Total power and accumulated energy.
-- Voltage, current, and PF only when available from hardware.
-- Individual load measurements only when individually measured.
-- Load state and manual/automatic control.
-- Show pending commands until device acknowledgment.
-- Mark stale readings and disconnected devices.
-- Event and command history.
-- Final hardware details are not yet specified.
-
-Milestone 8A implements only the explicitly labelled local synthetic demo
-foundation (`/#live`). Real hardware, replay, relay commands/acknowledgements
-and automatic control above remain future scope. Start/Stop control the demo
-producer only; no auto-start/fallback on disconnect, navigation or backend restart.
-Use the versioned contract in `live-device-contract.md`: boot/device/sequence,
-source and per-reading quality, UTC measurement/server-receipt times, explicit
-units and available channels. Optional V/I/P/PF/counter values are source-only;
-no V×I power inference or fabricated individual loads. Reported relay state
-is distinct from measured electrical operation.
-
-Python receives/validates through the demo adapter, persists bounded records in
-a separate demo SQLite database, handles retries/order/boots, integrates only
-short valid timestamped segments and streams read-only SSE. Display unavailable
-current power for stale/stopped/disconnected sources, retain last-known values
-with age/quality, and show covered energy/gaps rather than invented continuous
-session totals. Demo cannot enter historical load, scenarios, PVGIS, EMS or
-economics. Hardware adapter/authentication/measurement/control decisions must
-be recorded before 8B; no GPIO, polarity or sensor assumptions are supplied.
-
-User direction: Live Loads is not needed for current use. Keep the implemented
-8A demo available but inactive unless explicitly started; defer 8B hardware
-integration and switching. Continue the software analysis work independently.
+### Live Loads and Battery EMS comparison — removed (2026-12-09)
+At the user's request the synthetic Live Loads demo (former 8A, `/#live`,
+`/api/live/*`) and the Battery EMS comparison page (former 7B, `/#ems`,
+`/api/ems*`) were removed from the frontend, API, tests and docs. Task 3
+hardware integration is out of current scope. Battery storage and its dispatch
+inside protected S2/S3 and custom scenarios are unchanged. Existing local
+databases may still contain an unused `ems_comparisons` table; it is ignored.
+The paragraphs on milestones 7B/8A below are retained as history only.
 
 ### Custom scenario deletion and PV sizing
 - Settings & Data and its API catalogue have been removed at the user's request.
@@ -380,3 +354,13 @@ Each implemented feature must:
 - Handle relevant failure states.
 - Include appropriate validation.
 - Have documented run instructions.
+
+## One-link deployment (2026-12-09)
+
+The recommended hosted form is one Docker web service (`render.yaml` →
+root `Dockerfile`): FastAPI serves the built React app and all `/api` routes on
+a single public URL. `CHAMCHURI_DISK=ephemeral` labels a container without a
+persistent disk; `/api/runtime` reports `hosting: container` and the UI shows a
+visible notice that custom saves reset on restart. Protected S0–S3 are always
+recalculated from the original workbook. Durable saves need a persistent disk
+at `/app/data/local`. No authentication is introduced.
