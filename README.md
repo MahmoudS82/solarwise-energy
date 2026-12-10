@@ -1,4 +1,6 @@
-# Chamchuri Energy — baseline, PV scenarios and economics
+# SolarWise — solar PV, battery and electricity-cost analysis
+
+SolarWise is the application name; the Chamchuri 5 building (Bangkok, 2019 data) is its case study. The repository keeps its original `chamchuri-energy` name.
 
 Milestones 2–3 provide the protected workbook baseline, read-only Overview and independently reproduced S0–S3 calculations. Milestone 4 adds persistent custom scenarios and ground PV. Milestone 5 adds PVGIS and Solar Explorer; milestone 6 adds Economics and shared FX display. Milestone 7A adds Load Analysis. On 2026-12-09, at the user's request, the Battery EMS comparison page (former milestone 7B) and the synthetic Live Loads demo (former milestone 8A) were removed from the application, API and tests; battery storage inside S2/S3 and custom scenarios is unchanged. The former Settings & Data page was removed earlier. Custom scenarios support deletion and explicit panel/capacity sizing. Original sources, scenario results, PVGIS/FX records and protected outputs are retained. No flexible-load shifting, ML or physical device commands are implemented.
 

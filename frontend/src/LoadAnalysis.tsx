@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 const fmt=(v:number|null|undefined,digits=1)=>v==null?'Unavailable':v.toLocaleString('en-US',{maximumFractionDigits:digits});
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-// Axis top = 4 × a round step (1, 2, 2.5, 5 × 10^k) so every gridline is a round number.
-const niceMax=(v:number)=>{const raw=Math.max(v,1)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(f=>f*m).find(s=>s>=raw)!;return step*4;};
+// Axis top = 4 × a round step (1–10 × 10^k) so every gridline is a round number.
+const niceMax=(v:number)=>{const raw=Math.max(v,1)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,1.5,2,2.5,3,4,5,6,8,10].map(f=>f*m).find(s=>s>=raw)!;return step*4;};
 const clock=(t:string)=>t.slice(11,16);
 
 function Profile({rows}:{rows:any[]}){

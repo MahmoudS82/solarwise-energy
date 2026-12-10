@@ -48,7 +48,7 @@ def create_app(workbook_path: Path | None = None, *, source_loader=import_workbo
         initialize_baseline(app)
         yield
 
-    app = FastAPI(title="Chamchuri Energy", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="SolarWise API", version="0.3.0", lifespan=lifespan)
     app.state.model = app.state.source = None
     app.state.initialization_attempted = False
     app.state.runtime = runtime

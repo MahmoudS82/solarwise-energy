@@ -90,7 +90,7 @@ function App() {
   const route = () => DEMO_MODE && ['#scenarios','#solar','#load'].includes(location.hash) ? 'demo-unavailable' : location.hash === '#scenarios' ? 'scenarios' : location.hash === '#solar' ? 'solar' : location.hash === '#economics' ? 'economics' : location.hash === '#load' ? 'load' : 'overview';
   const [demoInfo,setDemoInfo]=useState<any>(null);
   const [view, setView] = useState(route);
-  useEffect(() => { document.title = `Chamchuri Energy | ${pageTitles[view] || 'Overview'}`; }, [view]);
+  useEffect(() => { document.title = `SolarWise | ${pageTitles[view] || 'Overview'}`; }, [view]);
   useEffect(() => {
     const update = () => setView(route());
     window.addEventListener('hashchange', update);
@@ -141,8 +141,8 @@ function App() {
     <CurrencyToolbar/>
     <div className="runtime-notice"><RuntimeNotice/></div>
     <aside className="sidebar">
-      <a className="brand" href="#overview" aria-label="Chamchuri Energy overview"><span><Icon name="leaf" size={35} /></span><strong>CHAMCHURI<br />ENERGY</strong></a>
-      <p className="brand-caption">Energy Management Platform</p>
+      <a className="brand" href="#overview" aria-label="SolarWise overview"><span><Icon name="sun" size={34} /></span><strong>Solar<em>Wise</em></strong></a>
+      <p className="brand-caption">Solar &amp; energy economics</p>
       <nav aria-label="Primary navigation"><a className={view === 'overview' ? 'nav-active' : 'nav-planned'} href="#overview" aria-label="Overview" aria-current={view === 'overview' ? 'page' : undefined}><Icon name="building" /><span>Overview</span></a>
         {!DEMO_MODE && <a className={view === 'solar' ? 'nav-active' : 'nav-planned'} href="#solar" aria-label="Solar explorer" aria-current={view === 'solar' ? 'page' : undefined}><Icon name="sun" /><span>Solar explorer</span></a>}
         <a className={view === 'economics' ? 'nav-active' : 'nav-planned'} href="#economics" aria-label="Economics" aria-current={view === 'economics' ? 'page' : undefined}><Icon name="money"/><span>Economics</span></a>
@@ -209,7 +209,7 @@ function App() {
           <p className="fine-print">Payback is capex ÷ year-one net benefit. Ratios beyond {data.finance.horizon_years} years do not imply recovery within the analysis horizon. Equipment benefits are not an independently evaluated EMS benefit.</p>
         </section>
       </>}
-      <footer><span>CHAMCHURI ENERGY</span>Historical estimates · source assumptions retained · no live device connection</footer>
+      <footer><span>SOLARWISE</span>Historical estimates · source assumptions retained · no live device connection</footer>
     </main>
     {view==='demo-unavailable'&&<main><section className="panel"><h1>Available in the local application</h1><p>This precomputed demo includes Overview and Economics only. Editing, saving, simulations and live location queries require the local FastAPI application.</p><a href="#overview">Browse precomputed Overview</a></section></main>}
     {!DEMO_MODE && view === 'scenarios' && <ScenarioView />}

@@ -104,3 +104,32 @@ now Option A in README; Docker/Render is Option B.
 | Desktop 1440 px / mobile 390 px screenshots of both pages | Inspected; no overflow or console errors |
 
 Not verified: a real Vercel deployment (needs the user's account).
+
+## Follow-up — SolarWise name, colourful theme, light/dark mode
+
+- **Name:** the app is now **SolarWise** ("Solar & energy economics") in the
+  sidebar, browser title, footer, meta description and FastAPI title. Chamchuri 5,
+  Bangkok remains visible as the data location only. Repository name unchanged.
+- **Theme tokens:** `frontend/scripts/tokenize-theme.py` converted all 177
+  hard-coded CSS colours into `--c-<hex>` variables with a derived dark value
+  (OKLCH: light surfaces → navy-tinted dark surfaces, text → light text, accents
+  keep hue and lift slightly). SVG `fill`/`stroke` attributes in charts are
+  themed by attribute selectors, so chart code is unchanged. The always-dark
+  sidebar and chart tooltip keep literal colours. Re-run the script after adding
+  new hex colours to `styles.css`.
+- **Colour layer** (end of `styles.css`): solid colours only — the logo icon and
+  the "Wise" wordmark are the only gradients. Role variables (`--ink`, `--ink-2`,
+  `--ink-3`, `--accent`, `--border`) give headings, body text, borders and
+  buttons one clear colour each; cards have a visible solid border and a solid
+  3px coloured top edge. Separate light and dark values.
+- **Light/dark:** `src/Theme.tsx` toggle in the top bar; choice stored in
+  `localStorage` (`solarwise-theme`); first visit follows the system setting.
+  An inline script in `index.html` applies the theme before first paint.
+
+Checks performed: TypeScript, normal and demo builds; `overview.cjs`,
+`ui-review.cjs` (its removed quality-table assertion replaced by the one-line
+quality summary), `economics.cjs`, `load-analysis.cjs`: PASS. Backend
+`test_web`, `test_vercel`, `test_runtime`, `test_api`: PASS (18 tests).
+Screenshots of Overview, Economics, Load analysis, Scenarios and Solar explorer
+inspected in light and dark at 1440 px, Overview dark at 390 px; theme toggle
+survives reload; no console errors or horizontal overflow.

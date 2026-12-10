@@ -7,7 +7,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(new URL(r.url()).pathname==='/api/overview')overviewRequests.push(r.url());});
   const url=process.env.OVERVIEW_URL||'http://127.0.0.1:4173';
   await page.goto(url+'/#load');await page.getByTestId('load-energy').waitFor();assert.equal(overviewRequests.length,0);
-  assert.equal(await page.locator('.quality-definitions>div').count(),4);
+  assert((await page.locator('.load-quality').innerText()).includes('original 2019 readings'));
   const response=page.waitForResponse(r=>r.url().includes('/api/overview?')&&r.status()===200);
   await page.getByRole('link',{name:'Overview',exact:true}).click();const original=await (await response).json();
   await page.getByText('Calculation service connected',{exact:true}).waitFor();assert.equal(original.hours.length,24);
